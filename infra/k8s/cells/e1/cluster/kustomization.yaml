@@ -1,0 +1,28 @@
+# Niveau grappe de la cellule e1 : ../../../cluster (entrée, adresses virtuelles, opérateurs, alias DNS)
+# et base/monitoring. aziz-cell n'y sert que de source aux remplacements (local-config : absente du rendu).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../cluster
+  - ../../../base/monitoring
+configMapGenerator:
+  - name: aziz-cell
+    envs:
+      - ../cell.env
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        config.kubernetes.io/local-config: "true"
+replacements:
+  # B.3.1 : aziz-ingress et aziz-monitoring portent la cellule de la grappe, leurs pods aussi.
+  - source: { kind: ConfigMap, name: aziz-cell, fieldPath: data.CELL_ID }
+    targets:
+      - select: { kind: Namespace, name: aziz-(ingress|monitoring) }
+        fieldPaths: ['metadata.labels.[aziz.io/cell]']
+        options: { create: true }
+      - select: { namespace: aziz-(ingress|monitoring), kind: (Deployment|StatefulSet|DaemonSet|Job) }
+        fieldPaths: ['spec.template.metadata.labels.[aziz.io/cell]']
+        options: { create: true }
+      - select: { namespace: aziz-(ingress|monitoring), kind: CronJob }
+        fieldPaths: ['spec.jobTemplate.spec.template.metadata.labels.[aziz.io/cell]']
+        options: { create: true }

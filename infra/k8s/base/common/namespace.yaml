@@ -1,0 +1,9 @@
+# Profil `restricted` (A 5.2) ; la surcouche office le ramène à `baseline`.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aziz-cell
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
