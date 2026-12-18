@@ -1,7 +1,8 @@
 import type { ApprovalId } from './ids.js';
 import type { ErrorCode } from './errors.js';
 import type { ResourceRef, ResourceType } from './resource-ref.js';
-import type { Role, Subject } from './subject.js';
+import type { Scope } from './scopes.js';
+import type { Grant, Role, Subject } from './subject.js';
 
 export type Action = 'read' | 'write' | 'delete' | 'share' | 'admin' | 'approve' | 'run' | 'send' | 'migrate';
 export type AuthzContext = { approvalId?: ApprovalId; tableAccess?: 'members' | 'admins';
@@ -83,6 +84,69 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'write:mail': r(MEMBER_UP),
 };
 
+// Colonne « Agent » de la matrice 6.3 et portées de 6.2 : toute clé absente est refusée (`forbidden.role`).
+// `grant` : octroi exigé (`table`, `row` : id = nom de table ; `web` : origine) ; `approval` : « A » de la matrice.
+type AgentRule = { grant?: true; approval?: true };
+const FILES: Record<string, AgentRule> = Object.fromEntries(['file', 'folder', 'space']
+  .flatMap((t) => ['read', 'write', 'delete', 'share'].map((a) => [`${a}:${t}`, {}])));
+const AGENT_RULES: Readonly<Record<string, AgentRule>> = {
+  // Lire, écrire, partager un fichier : portée `files:*` puis OpenCloud (R-18) ; partage externe = `external:send`
+  ...FILES,
+  // Créer un plan, lancer une exécution à blanc : `data:write` (plan)
+  'write:plan': {},
+  'run:plan': {},
+  // Appliquer une migration : `data:write`, A
+  'migrate:migration': { approval: true },
+  // Lire une table : `data:read` + octroi ; écrire des lignes : `data:write` + octroi, A ; supprimer : `data:delete` + octroi, A
+  'read:table': { grant: true },
+  'read:row': { grant: true },
+  'write:table': { grant: true, approval: true },
+  'write:row': { grant: true, approval: true },
+  'delete:row': { grant: true, approval: true },
+  // Annuler un lot de changements : `data:write`, A
+  'write:change_set': { approval: true },
+  // Navigateur (6.2) : lister les skills, lire l'état d'une tâche (`web:read`), en créer une (`web:write`) ; page web : octroi de site
+  'read:skill': {},
+  'read:browser_task': {},
+  'write:browser_task': {},
+  'read:web': { grant: true },
+  // Courrier (6.2) : lire (`mail:read`) ; envoyer (`external:send`)
+  'read:mail': {},
+  'send:mail': {},
+};
+
+const DOMAIN: Partial<Record<ResourceType, string>> = {
+  file: 'files', folder: 'files', space: 'files',
+  table: 'data', row: 'data', source: 'data', plan: 'data', migration: 'data', change_set: 'data',
+  web: 'web', browser_task: 'web', skill: 'web', mail: 'mail',
+};
+const VERB: Partial<Record<Action, Grant['actions'][number]>> = { read: 'read', write: 'write', migrate: 'write', run: 'write', delete: 'delete' };
+
+// Portées requises : `<domaine>:<verbe>`, plus `external:send` pour `send` ou un puits externe.
+function requiredScopes(action: Action, type: ResourceType, ctx: AuthzContext): Scope[] {
+  const verb = VERB[action];
+  const scopes = verb && DOMAIN[type] ? [`${DOMAIN[type]}:${verb}` as Scope] : [];
+  if (action === 'send' || ctx.sink === 'external') scopes.push('external:send');
+  return scopes;
+}
+
+// `URL` existe dans Node et les navigateurs, mais pas dans la bibliothèque ES2023 de ce paquet.
+const Url = (globalThis as unknown as { URL: new (s: string) => { origin: string } }).URL;
+function originOf(value: string): string | undefined {
+  try { const o = new Url(value).origin; return o === 'null' ? undefined : o; } catch { return undefined; }
+}
+
+function hasGrant(grants: readonly Grant[], action: Action, resource: ResourceRef): boolean {
+  const verb = VERB[action];
+  if (!verb) return false;
+  const [type, id] = resource.type === 'web'
+    ? ['site', originOf(resource.sub?.kind === 'web' ? resource.sub.url : resource.id)]
+    : ['table', resource.id];
+  if (id === undefined) return false;
+  return grants.some((g) => g.resourceType === type && g.actions.includes(verb)
+    && (type === 'site' ? originOf(g.resourceId) === id : g.resourceId === id));
+}
+
 const ok = (needsApproval = false): Decision => ({ allow: true, reason: 'ok', needsApproval });
 const deny = (reason: ErrorCode): Decision => ({ allow: false, reason, needsApproval: false });
 const ruleOf = (action: Action, type: ResourceType): Rule | undefined =>
@@ -103,8 +167,17 @@ export function authorize(subject: Subject, action: Action, resource: ResourceRe
       if (rule?.operator === 'support' && action === 'read' && subject.support?.tenantId === resource.tenantId) return ok();
       return deny('forbidden.role');
     }
-    case 'agent':
-      return deny('forbidden.role');                   // sujets agent : P1-T006
+    case 'agent': {
+      const key = `${action}:${resource.type}`;
+      const agentRule = Object.hasOwn(AGENT_RULES, key) ? AGENT_RULES[key] : undefined;
+      if (!agentRule) return deny('forbidden.role');
+      const scopes = requiredScopes(action, resource.type, ctx);
+      if (scopes.length === 0 || !scopes.every((s) => subject.scopes.includes(s))) return deny('forbidden.scope');
+      if (agentRule.grant && !hasGrant(subject.grants, action, resource)) return deny('forbidden.grant');
+      const threeRule = ctx.sink === 'external' && ctx.taint?.private === true && ctx.taint.untrusted === true;
+      return ok(agentRule.approval === true || ctx.alwaysApprove === true || threeRule
+        || scopes.some((s) => subject.approvalScopes.includes(s)));
+    }
     case 'system':
       return ok();                                     // tâches de fond, sur sa propre organisation
     case 'user': {
@@ -112,7 +185,7 @@ export function authorize(subject: Subject, action: Action, resource: ResourceRe
       const member = subject.role === 'member' && rule.membersTable === true && ctx.tableAccess === 'members';
       if (!rule.roles.includes(subject.role) && !member) return deny('forbidden.role');
       if (rule.mfa && !subject.mfa) return deny('auth.mfa_required');
-      return ok(rule.needsApproval === true);
+      return ok(rule.needsApproval === true || ctx.alwaysApprove === true);   // humain : seule l'approbation forcée joue (B.2.3)
     }
   }
 }
