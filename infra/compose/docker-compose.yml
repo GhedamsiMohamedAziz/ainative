@@ -1,0 +1,98 @@
+# Pile de développement (P1-T008). Avant le premier lancement : sh infra/compose/init-dev.sh
+name: aziz
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    ports:
+      - "127.0.0.1:443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks:
+      default:
+        aliases: [aziz.localhost, office.aziz.localhost, id.aziz.localhost]
+
+  postgres:
+    image: postgres:18.7-trixie@sha256:ee424c089b6914364967a22e5a14775073126c4ac9e6b4b2e377d48dfea46f4f
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password, pg_owner_password, pg_app_password]
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
+    # Keycloak ne lit pas de fichier pour ces deux mots de passe : ils passent du fichier monté à la variable au démarrage.
+    entrypoint:
+      - /bin/bash
+      - -c
+      - export KC_DB_PASSWORD="$$(cat /run/secrets/postgres_password)" KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin_password)"; exec /opt/keycloak/bin/kc.sh start-dev
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: postgres
+      KC_HOSTNAME: https://id.aziz.localhost
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+    secrets: [postgres_password, keycloak_admin_password]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      start_period: 120s
+      retries: 30
+
+  # opencloud, collabora, tika : épinglés, sans configuration métier (P2).
+  opencloud:
+    image: opencloudeu/opencloud:9.1.2@sha256:f0ca354de614f4196ce67e9a2bd896baf3b08e77fe5794ba3c7905b056cf0d66
+    entrypoint: ["/bin/sh", "-c", "opencloud init --insecure true || true; exec opencloud server"]
+    environment:
+      OC_URL: https://aziz.localhost
+      OC_INSECURE: "true"
+      PROXY_TLS: "false"
+    volumes:
+      - opencloud-config:/etc/opencloud
+      - opencloud-data:/var/lib/opencloud
+
+  collabora:
+    image: collabora/code:26.04.7.1.1@sha256:4bd55e0ce1d019bd491c661136c69eac51d8e2d0b273ce3d3da33f54f2fc798d
+    environment:
+      server_name: office.aziz.localhost
+      aliasgroup1: https://aziz.localhost:443
+      extra_params: --o:ssl.enable=false --o:ssl.termination=true
+
+  tika:
+    image: apache/tika:4.3.0-1@sha256:12c38d08541b5cfc5b2da7c1da8f561444fefed96a34ced42d3241c98f073864
+
+  smtp:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - "127.0.0.1:8025:8025"
+
+secrets:
+  postgres_password: { file: ./secrets/postgres_password }
+  pg_owner_password: { file: ./secrets/pg_owner_password }
+  pg_app_password: { file: ./secrets/pg_app_password }
+  keycloak_admin_password: { file: ./secrets/keycloak_admin_password }
+  portal_client_secret: { file: ./secrets/portal_client_secret }
+  api_client_secret: { file: ./secrets/api_client_secret }
+  portal_session_key: { file: ./secrets/portal_session_key }
+  master-1.key: { file: ./secrets/master-1.key }
+
+volumes:
+  caddy-data:
+  postgres-data:
+  opencloud-config:
+  opencloud-data:
