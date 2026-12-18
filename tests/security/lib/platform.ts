@@ -55,7 +55,8 @@ export async function api<T = unknown>(a: Actors, token: string | null, method: 
   const text = await res.text();
   let parsed: unknown = text;
   try { parsed = text ? JSON.parse(text) : undefined; } catch { /* corps non JSON (SSE, HTML) : rendu tel quel */ }
-  const code = (parsed as { code?: unknown } | undefined)?.code;
+  const p = parsed as { code?: unknown; error?: { code?: unknown } } | undefined;
+  const code = p?.code ?? p?.error?.code; // `ApiError` nu, ou enveloppé (`{ error }`, erreur JSON-RPC)
   return { status: res.status, body: parsed as T, code: typeof code === 'string' ? code : undefined, headers: res.headers };
 }
 
