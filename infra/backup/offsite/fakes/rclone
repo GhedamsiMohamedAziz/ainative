@@ -1,0 +1,41 @@
+#!/bin/sh
+# Faux rclone des tests hors site (P5-T010) : `copy` et `sync` entre dossiers locaux.
+# Le distant « nom:seau » vaut le dossier $FAKE_RCLONE_SRC/seau ; les options s'écrivent --cle=valeur.
+# Chaque appel est journalisé dans $FAKE_RCLONE_LOG ; $FAKE_RCLONE_SLEEP retarde le travail.
+set -eu
+printf '%s\n' "$*" >> "${FAKE_RCLONE_LOG:-/dev/null}"
+if [ -n "${FAKE_RCLONE_SLEEP:-}" ]; then sleep "$FAKE_RCLONE_SLEEP"; fi
+cmd=$1; shift
+src=''; dst=''; immutable=0; backup=''
+for arg in "$@"; do
+  case $arg in
+    --immutable) immutable=1 ;;
+    --backup-dir=*) backup=${arg#*=} ;;
+    --*) ;;
+    *) if [ -z "$src" ]; then src=$arg; else dst=$arg; fi ;;
+  esac
+done
+case $src in *:*) src=$FAKE_RCLONE_SRC/${src#*:} ;; esac
+transfers=0; bytes=0; errors=0
+mkdir -p "$dst"
+keep() { # garde l'ancienne version dans --backup-dir, sinon la supprime
+  if [ -n "$backup" ]; then mkdir -p "$(dirname "$backup/$1")"; mv "$dst/$1" "$backup/$1"; else rm -f "$dst/$1"; fi
+}
+for rel in $(cd "$src" && find . -type f | sed 's|^\./||'); do
+  if [ -f "$dst/$rel" ]; then
+    if cmp -s "$src/$rel" "$dst/$rel"; then continue; fi
+    if [ "$immutable" = 1 ]; then
+      errors=$((errors + 1)); echo "{\"level\":\"error\",\"msg\":\"$rel: immutable file modified\"}" >&2; continue
+    fi
+    keep "$rel"
+  fi
+  mkdir -p "$(dirname "$dst/$rel")"; cp -p "$src/$rel" "$dst/$rel"
+  transfers=$((transfers + 1)); bytes=$((bytes + $(wc -c < "$src/$rel")))
+done
+if [ "$cmd" = sync ]; then
+  for rel in $(cd "$dst" && find . -type f | sed 's|^\./||'); do
+    if [ ! -f "$src/$rel" ]; then keep "$rel"; fi
+  done
+fi
+echo "{\"level\":\"notice\",\"msg\":\"stats\",\"stats\":{\"bytes\":$bytes,\"errors\":$errors,\"transfers\":$transfers}}" >&2
+[ "$errors" = 0 ] || exit 1

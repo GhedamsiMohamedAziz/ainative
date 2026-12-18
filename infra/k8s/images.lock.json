@@ -1,0 +1,259 @@
+{
+  "images": [
+    {
+      "name": "docker.io/apache/tika",
+      "digest": "sha256:12c38d08541b5cfc5b2da7c1da8f561444fefed96a34ced42d3241c98f073864",
+      "version": "4.3.0-1",
+      "license": "Apache-2.0",
+      "source": "https://github.com/apache/tika-docker",
+      "usedBy": [
+        "aziz-tika"
+      ]
+    },
+    {
+      "name": "docker.io/dxflrs/garage",
+      "digest": "sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013",
+      "version": "v2.6.0",
+      "license": "AGPL-3.0",
+      "source": "https://git.deuxfleurs.fr/Deuxfleurs/garage",
+      "usedBy": [
+        "aziz-objectstore"
+      ]
+    },
+    {
+      "name": "docker.io/grafana/alloy",
+      "digest": "sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74",
+      "version": "v1.23.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/grafana/alloy",
+      "usedBy": [
+        "aziz-alloy"
+      ]
+    },
+    {
+      "name": "docker.io/grafana/grafana",
+      "digest": "sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2",
+      "version": "13.4.0",
+      "license": "AGPL-3.0",
+      "source": "https://github.com/grafana/grafana",
+      "usedBy": [
+        "aziz-grafana"
+      ]
+    },
+    {
+      "name": "docker.io/grafana/loki",
+      "digest": "sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e",
+      "version": "3.7.11",
+      "license": "AGPL-3.0",
+      "source": "https://github.com/grafana/loki",
+      "usedBy": [
+        "aziz-loki"
+      ]
+    },
+    {
+      "name": "docker.io/haproxytech/kubernetes-ingress",
+      "digest": "sha256:7d5160d4cd683017f31783db00bf3cd9715b37d612d897a7827c270f4d175172",
+      "version": "3.4.4",
+      "license": "Apache-2.0",
+      "source": "https://github.com/haproxytech/kubernetes-ingress",
+      "usedBy": [
+        "aziz-ingress-controller"
+      ]
+    },
+    {
+      "name": "docker.io/library/debian",
+      "digest": "sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+      "version": "13.8-slim",
+      "license": "LicenseRef-Debian-DFSG",
+      "source": "https://github.com/debuerreotype/docker-debian-artifacts",
+      "usedBy": [
+        "infra/images/egress/Dockerfile",
+        "infra/images/ops/Dockerfile"
+      ]
+    },
+    {
+      "name": "docker.io/library/node",
+      "digest": "sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1",
+      "version": "22.24.0-trixie-slim",
+      "license": "MIT",
+      "source": "https://github.com/nodejs/docker-node",
+      "usedBy": [
+        "infra/images/ops/Dockerfile"
+      ]
+    },
+    {
+      "name": "docker.io/opencloudeu/opencloud",
+      "digest": "sha256:f0ca354de614f4196ce67e9a2bd896baf3b08e77fe5794ba3c7905b056cf0d66",
+      "version": "9.1.2",
+      "license": "Apache-2.0",
+      "source": "https://github.com/opencloud-eu/opencloud",
+      "usedBy": [
+        "aziz-opencloud"
+      ]
+    },
+    {
+      "name": "docker.io/rancher/k3s",
+      "digest": "sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a",
+      "version": "v1.37.4-k3s1",
+      "license": "Apache-2.0",
+      "source": "https://github.com/k3s-io/k3s",
+      "usedBy": [
+        "infra/k8s/test/k3d.yaml"
+      ]
+    },
+    {
+      "name": "docker.io/vllm/vllm-openai",
+      "digest": "sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56",
+      "version": "v0.35.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/vllm-project/vllm",
+      "usedBy": [
+        "infra/model/vllm.service"
+      ]
+    },
+    {
+      "name": "ghcr.io/cloudnative-pg/cloudnative-pg",
+      "digest": "sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e",
+      "version": "1.31.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/cloudnative-pg/cloudnative-pg",
+      "usedBy": [
+        "cnpg-controller-manager"
+      ]
+    },
+    {
+      "name": "ghcr.io/cloudnative-pg/pgbouncer",
+      "digest": "sha256:8f0205cc5aa3d5ee98a28183f41459a4d47cf83c7fa1a9b93ee19734d5c3e18d",
+      "version": "1.26.2",
+      "license": "ISC",
+      "source": "https://github.com/cloudnative-pg/pgbouncer-containers",
+      "usedBy": [
+        "aziz-pgbouncer",
+        "aziz-global-pgbouncer"
+      ]
+    },
+    {
+      "name": "ghcr.io/cloudnative-pg/plugin-barman-cloud",
+      "digest": "sha256:6404a416718bd7aad943c67a25a7bb20d0558b43edfeab0bf167f013ca435882",
+      "version": "v0.16.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/cloudnative-pg/plugin-barman-cloud",
+      "usedBy": [
+        "barman-cloud"
+      ]
+    },
+    {
+      "name": "ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar",
+      "digest": "sha256:c669259e20ed1e11fad821f735c396c19d929985aa05b9544b13ecc8b5a386d0",
+      "version": "v0.16.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/cloudnative-pg/plugin-barman-cloud",
+      "usedBy": [
+        "aziz-postgres",
+        "aziz-global-postgres"
+      ]
+    },
+    {
+      "name": "ghcr.io/cloudnative-pg/postgresql",
+      "digest": "sha256:4c7059a6c3e560e40347075e8a929c6a62aa3ca87daa0b7d53129f90212de6d5",
+      "version": "18.7-standard-trixie",
+      "license": "PostgreSQL",
+      "source": "https://github.com/cloudnative-pg/postgres-containers",
+      "usedBy": [
+        "aziz-postgres",
+        "aziz-global-postgres"
+      ]
+    },
+    {
+      "name": "ghcr.io/kube-vip/kube-vip",
+      "digest": "sha256:50b25c001fe19628a932b42ec6f8ec31bb65a5e1811a723a57ceddbc5cd5aade",
+      "version": "v1.3.2",
+      "license": "Apache-2.0",
+      "source": "https://github.com/kube-vip/kube-vip",
+      "usedBy": [
+        "kube-vip"
+      ]
+    },
+    {
+      "name": "quay.io/jetstack/cert-manager-cainjector",
+      "digest": "sha256:bdadc8b553f396f148ad62586b573f8faf47a1e4fc4891114374e1ac387aa7ca",
+      "version": "v1.22.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/cert-manager/cert-manager",
+      "usedBy": [
+        "cert-manager-cainjector"
+      ]
+    },
+    {
+      "name": "quay.io/jetstack/cert-manager-controller",
+      "digest": "sha256:cf1702d844d598bb53e8a4dd4effe4f841b3794859283f82fb8f450dd0e46802",
+      "version": "v1.22.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/cert-manager/cert-manager",
+      "usedBy": [
+        "cert-manager"
+      ]
+    },
+    {
+      "name": "quay.io/jetstack/cert-manager-webhook",
+      "digest": "sha256:22153db422d5069ee492b77d62891e4b8b9ab9dd11f18eaee0ff24d4af89ee5b",
+      "version": "v1.22.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/cert-manager/cert-manager",
+      "usedBy": [
+        "cert-manager-webhook"
+      ]
+    },
+    {
+      "name": "quay.io/keycloak/keycloak",
+      "digest": "sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222",
+      "version": "26.8.3",
+      "license": "Apache-2.0",
+      "source": "https://github.com/keycloak/keycloak",
+      "usedBy": [
+        "aziz-keycloak"
+      ]
+    },
+    {
+      "name": "quay.io/prometheus/alertmanager",
+      "digest": "sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09",
+      "version": "v0.35.1",
+      "license": "Apache-2.0",
+      "source": "https://github.com/prometheus/alertmanager",
+      "usedBy": [
+        "aziz-alertmanager"
+      ]
+    },
+    {
+      "name": "quay.io/prometheus/node-exporter",
+      "digest": "sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7",
+      "version": "v1.13.1",
+      "license": "Apache-2.0",
+      "source": "https://github.com/prometheus/node_exporter",
+      "usedBy": [
+        "aziz-node-exporter"
+      ]
+    },
+    {
+      "name": "quay.io/prometheus/prometheus",
+      "digest": "sha256:6f3b8b7ead4fb2d146b89503b5d244ee51dfa58316badee0fabbbca78c141438",
+      "version": "v3.17.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/prometheus/prometheus",
+      "usedBy": [
+        "aziz-prometheus"
+      ]
+    },
+    {
+      "name": "registry.k8s.io/kube-state-metrics/kube-state-metrics",
+      "digest": "sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47",
+      "version": "v2.21.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/kubernetes/kube-state-metrics",
+      "usedBy": [
+        "aziz-kube-state-metrics"
+      ]
+    }
+  ],
+  "manifests": []
+}

@@ -2,6 +2,7 @@ packages:
   - apps/*
   - services/*
   - packages/*
+  - infra
 # sharp (optionnel de Next) embarque libvips sous LGPL-3.0, hors liste A.8 ; le portail n'optimise pas d'images.
 ignoredOptionalDependencies:
   - sharp
