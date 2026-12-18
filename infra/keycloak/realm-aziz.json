@@ -1,0 +1,7 @@
+{
+  "realm": "aziz",
+  "enabled": true,
+  "sslRequired": "external",
+  "revokeRefreshToken": false,
+  "accessTokenLifespan": 300
+}

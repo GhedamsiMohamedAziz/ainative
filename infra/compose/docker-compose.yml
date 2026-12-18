@@ -34,7 +34,7 @@ services:
     entrypoint:
       - /bin/bash
       - -c
-      - export KC_DB_PASSWORD="$$(cat /run/secrets/postgres_password)" KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin_password)"; exec /opt/keycloak/bin/kc.sh start-dev
+      - export KC_DB_PASSWORD="$$(cat /run/secrets/postgres_password)" KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin_password)"; exec /opt/keycloak/bin/kc.sh start-dev --import-realm
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
@@ -45,6 +45,9 @@ services:
       KC_HEALTH_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
     secrets: [postgres_password, keycloak_admin_password]
+    # Realm de départ importé au premier démarrage (ignoré s'il existe) ; le reste par infra/keycloak/apply-realm.ts.
+    volumes:
+      - ../keycloak/realm-aziz.json:/opt/keycloak/data/import/realm-aziz.json:ro
     depends_on:
       postgres:
         condition: service_healthy
