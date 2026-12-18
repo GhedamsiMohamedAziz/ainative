@@ -8,3 +8,6 @@ export * from './notifications.js';
 export * from './settings.js';
 export * from './audit.js';
 export * from './tools.js';
+export * from './errors.js';
+export * from './canonical-json.js';
+export * from './schemas/defs.js';
