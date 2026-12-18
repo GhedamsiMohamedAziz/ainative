@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { argv } from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readCellEnv, type CellEnv } from '../lib/cell-env.js';
-import { apply, assertCellContext, type KubeObject } from '../lib/kubectl.js';
+import { assertCellContext, create, type KubeObject } from '../lib/kubectl.js';
 import { exitWith, fail, ok, type ScriptResult } from '../lib/script-result.js';
 
 export const MANAGED = [
@@ -188,11 +188,10 @@ export async function initSecrets(args: string[], io: Io): Promise<ScriptResult<
   const existing = wanted.filter((n) => present.has(n)).sort();
   const created = wanted.filter((n) => !present.has(n));
   if (created.length) {
-    // piggy: `kubectl apply` côté client recopie les données dans l'annotation last-applied du même Secret (même
-    // chiffrement d'etcd, mêmes droits) ; voie de montée : `kubectl create -f -` dans lib/kubectl.ts.
+    // `create` et non `apply` : aucun double des données dans l'annotation last-applied.
     const objects = created.map((n) => secret(n, ns, generate(n, cell.env, master),
       n === 'aziz-api-master-key' && fromEscrow ? { [ESCROW_MARK]: master.keyId } : undefined));
-    const r = await apply(objects, { dryRun: 'none' });
+    const r = await create(objects);
     if (!r.ok) return r;
   }
   for (const n of existing) process.stderr.write(`présent, inchangé : secret/${n}\n`);

@@ -67,6 +67,9 @@ test('secrets: formats', async () => {
   assert.deepEqual(items.map((i) => i.metadata.name).sort(), [...MANAGED].sort());
   assert.ok(items.every((i) => i.kind === 'Secret' && i.metadata.namespace === 'aziz-c1'));
   assert.deepEqual(result.ok && result.data, { created: [...MANAGED], existing: [] });
+  // Création seule : jamais `apply`, qui recopierait les données dans l'annotation last-applied.
+  assert.match(log(), /^create -o name -f -$/m);
+  assert.doesNotMatch(log(), /^apply/m);
   const PW = /^[A-Za-z0-9]{32}$/;
   for (const [name, user] of [['aziz-postgres-owner', 'aziz_owner'], ['aziz-postgres-app', 'aziz_app'],
     ['aziz-postgres-prov', 'aziz_prov'], ['aziz-postgres-keycloak', 'keycloak'], ['aziz-keycloak-admin', 'aziz-bootstrap']] as const) {
@@ -190,7 +193,7 @@ const bundle = (digest?: string) => {
 test('secrets: relecture du lot', async () => {
   const bad = await run(['c1', '--from-escrow'], bundle('0'.repeat(64)));
   assert.equal(bad.code, 1);
-  assert.doesNotMatch(log(), /^(apply|annotate)/m);
+  assert.doesNotMatch(log(), /^(apply|create|annotate)/m);
   assert.ok(!existsSync(join(work, 'stdin')));
 
   const good = await run(['c1', '--from-escrow'], bundle());

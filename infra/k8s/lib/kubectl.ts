@@ -51,6 +51,17 @@ export async function apply(manifests: string | KubeObject[], opts: { dryRun: 's
   return ok({ applied });
 }
 
+// Création seule (jamais de mise à jour) : sans l'annotation last-applied qu'`apply` côté client recopie, donc
+// sans double des données d'un Secret. Mêmes garanties de sortie qu'`apply`.
+export async function create(objects: KubeObject[]): Promise<ScriptResult<{ created: string[] }>> {
+  const input = JSON.stringify({ apiVersion: 'v1', kind: 'List', items: objects });
+  const r = await kubectl(['create', '-o', 'name', '-f', '-'], input);
+  if (r.missing || r.code !== 0) return failure(r, 'kubectl create', 'check_failed', false);
+  const created = r.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+  for (const name of created) process.stderr.write(`create ${name}\n`);
+  return ok({ created });
+}
+
 export async function waitRollout(ns: string, name: string, seconds: number): Promise<ScriptResult<{ name: string }>> {
   const target = name.includes('/') ? name : `deployment/${name}`;
   const r = await kubectl(['rollout', 'status', target, '-n', ns, `--timeout=${seconds}s`]);
