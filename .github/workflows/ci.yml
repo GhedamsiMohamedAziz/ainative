@@ -34,7 +34,9 @@ jobs:
           if [ -f package.json ]; then
             corepack enable
             pnpm install --frozen-lockfile
-            pnpm run ci:1
+            pnpm -r --if-present run typecheck
+            pnpm -r --if-present run lint
+            pnpm -r --if-present run test
           else
             echo "Pas encore de package.json : seules les vérifications du dépôt tournent."
           fi
