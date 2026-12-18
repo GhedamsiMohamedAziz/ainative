@@ -1,0 +1,42 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  verifications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # piggy: actions référencées par version ; épinglage par empreinte quand P1 durcit la chaîne (tâches CI du prompt P1)
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests des scripts du dépôt
+        run: node --test scripts/*.test.mjs
+      - name: Registre des tâches
+        run: node scripts/taches.mjs verifier
+      - name: Dossiers réservés
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: node scripts/ci-depot.mjs
+      - name: Projet (dès qu'il existe)
+        run: |
+          if [ -f package.json ]; then
+            corepack enable
+            pnpm install --frozen-lockfile
+            pnpm -r --if-present run typecheck
+            pnpm -r --if-present run lint
+            pnpm -r --if-present run test
+          else
+            echo "Pas encore de package.json : seules les vérifications du dépôt tournent."
+          fi
