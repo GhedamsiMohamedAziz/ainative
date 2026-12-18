@@ -1,12 +1,12 @@
 // Liste fermée des codes d'erreur : référentiel 9.1 (code → statut HTTP, rejouable).
 export type ErrorCode = string;
 
-// piggy: identifiants et ResourceRef typés en structure locale (aucun import hors de ce fichier) ; voie de montée : importer RunId, ApprovalId, ResourceRef de ids.ts et resource-ref.ts à l'assemblage.
-type ResourceRefLike = { tenantId: string; type: string; id: string; version?: string; sub?: object };
+import type { ApprovalId, RunId } from './ids.js';
+import type { ResourceRef } from './resource-ref.js';
 
 export type ApiError = {
-  code: ErrorCode; messageKey: string; retryable: boolean; resource?: ResourceRefLike;
-  runId?: string; approvalId?: string; details?: Record<string, string | number | boolean>;
+  code: ErrorCode; messageKey: string; retryable: boolean; resource?: ResourceRef;
+  runId?: RunId; approvalId?: ApprovalId; details?: Record<string, string | number | boolean>;
 };
 
 export const ERRORS: Readonly<Record<ErrorCode, { status: number; retryable: boolean }>> = {
