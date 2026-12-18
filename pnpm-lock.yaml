@@ -60,6 +60,9 @@ importers:
 
   infra:
     dependencies:
+      '@aziz/shared':
+        specifier: workspace:*
+        version: link:../packages/shared
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -98,6 +101,16 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+
+  tests/security:
+    dependencies:
+      '@aziz/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+    devDependencies:
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
 
 packages:
 

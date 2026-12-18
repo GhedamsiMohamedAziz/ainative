@@ -3,9 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-// piggy: remplacé par l'import quand @aziz/shared existe ; voie de montée : P5-T015
-type CellId = string;
+import type { CellId } from '@aziz/shared';
 
 export type Tier = 'ephemeral' | 'pilot' | 'nominal';
 export type TlsMode = 'acme' | 'provided' | 'selfsigned';
@@ -75,7 +73,7 @@ const KEYS = Object.keys(FORMATS) as (keyof CellEnv)[];
 const isKey = (k: string): k is keyof CellEnv => Object.hasOwn(FORMATS, k);
 
 /** Contrôles croisés de B.1.1, sur des valeurs déjà au bon format. */
-function crossChecks(e: CellEnv, cellId: CellId): CellEnvIssue[] {
+function crossChecks(e: CellEnv, cellId: string): CellEnvIssue[] {
   const out: CellEnvIssue[] = [];
   const fail = (key: keyof CellEnv, rule: CellEnvRule, message: string) => out.push({ key, rule, message });
   if (e.CELL_ID !== cellId) fail('CELL_ID', 'folder', `CELL_ID vaut ${e.CELL_ID} mais le dossier est ${cellId}`);
@@ -97,7 +95,7 @@ function crossChecks(e: CellEnv, cellId: CellId): CellEnvIssue[] {
 }
 
 /** Analyse le texte d'un cell.env et rend toutes les anomalies (B.1.2). */
-export function checkCellEnv(text: string, cellId: CellId): { env: CellEnv } | { issues: CellEnvIssue[] } {
+export function checkCellEnv(text: string, cellId: string): { env: CellEnv } | { issues: CellEnvIssue[] } {
   const issues: CellEnvIssue[] = [];
   const values = new Map<keyof CellEnv, string>();
   text.split('\n').forEach((line, i) => {
@@ -120,8 +118,8 @@ export function checkCellEnv(text: string, cellId: CellId): { env: CellEnv } | {
   return cross.length ? { issues: cross } : { env };
 }
 
-/** Lit `<cellsDir>/<cellId>/cell.env` (par défaut `infra/k8s/cells/`). */
-export function readCellEnv(cellId: CellId, cellsDir = CELLS_DIR): { env: CellEnv } | { issues: CellEnvIssue[] } {
+/** Lit `<cellsDir>/<cellId>/cell.env` (par défaut `infra/k8s/cells/`) ; `cellId` vient de la ligne de commande : contrôlé ici. */
+export function readCellEnv(cellId: string, cellsDir = CELLS_DIR): { env: CellEnv } | { issues: CellEnvIssue[] } {
   if (!FORMATS.CELL_ID(cellId)) return { issues: [{ key: 'CELL_ID', rule: 'folder', message: `nom de cellule invalide : ${cellId}` }] };
   let text: string;
   try {
