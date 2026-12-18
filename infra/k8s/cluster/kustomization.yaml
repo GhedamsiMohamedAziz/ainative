@@ -1,0 +1,6 @@
+# Niveau grappe, appliqué une fois par grappe avant toute cellule, par la surcouche cells/<cellId>/cluster.
+# Chaque tâche de niveau grappe ajoute ici son seul dossier : ingress-controller (P5-T012) ; vip, cert-manager,
+# cnpg, dns, rbac (P5-T029). cluster/k3s/ (P5-T028) est la configuration des nœuds, hors rendu.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: []

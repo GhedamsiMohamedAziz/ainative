@@ -1,0 +1,51 @@
+# Espace aziz-e1 (zone app) : liste complète des composants de base (A 5.2) ; ConfigMap aziz-cell
+# générée depuis ../cell.env ; hôtes des entrées remplacés depuis cell.env (B.1.3).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aziz-e1
+resources:
+  - ../../../base/common
+  - ../../../base/api
+  - ../../../base/portal
+  - ../../../base/keycloak
+  - ../../../base/opencloud
+  - ../../../base/tika
+  - ../../../base/postgres
+  - ../../../base/pgbouncer
+  - ../../../base/objectstore
+  - ../../../base/ingress
+  - ../../../base/egress
+  - ../../../base/backup
+configMapGenerator:
+  - name: aziz-cell
+    envs:
+      - ../cell.env
+    options:
+      disableNameSuffixHash: true
+patches:
+  - path: sizing.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: aziz
+      aziz.io/cell: e1
+      aziz.io/zone: app
+    includeTemplates: true
+replacements:
+  - source: { kind: Namespace, fieldPath: metadata.name }
+    targets:
+      - select: { kind: Namespace }
+        fieldPaths: ['metadata.labels.[app.kubernetes.io/name]']
+        options: { create: true }
+  # Les manifestes de base portent cell.invalid, id.cell.invalid, backup.cell.invalid.
+  - source: { kind: ConfigMap, name: aziz-cell, fieldPath: data.CELL_HOST }
+    targets:
+      - select: { kind: Ingress, name: aziz-ingress-cell }
+        fieldPaths: ['spec.rules.*.host', 'spec.tls.*.hosts.*']
+  - source: { kind: ConfigMap, name: aziz-cell, fieldPath: data.ID_HOST }
+    targets:
+      - select: { kind: Ingress, name: aziz-ingress-id }
+        fieldPaths: ['spec.rules.*.host', 'spec.tls.*.hosts.*']
+  - source: { kind: ConfigMap, name: aziz-cell, fieldPath: data.BACKUP_HOST }
+    targets:
+      - select: { kind: Ingress, name: aziz-ingress-backup }
+        fieldPaths: ['spec.rules.*.host', 'spec.tls.*.hosts.*']

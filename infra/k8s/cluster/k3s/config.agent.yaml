@@ -1,0 +1,5 @@
+# Nœud agent k3s, copié en /etc/rancher/k3s/config.yaml. Le jeton de jonction est déposé à l'installation dans
+# /etc/rancher/k3s/token (mode 0600), jamais dans le dépôt. Noms d'options à confirmer à l'installation.
+server: "https://<VIP_API>:6443"
+token-file: "/etc/rancher/k3s/token"    # à confirmer à l'installation
+protect-kernel-defaults: true

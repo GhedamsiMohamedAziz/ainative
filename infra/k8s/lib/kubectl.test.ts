@@ -27,7 +27,7 @@ afterEach(() => {
 
 test('kustomize rend le YAML', async () => {
   const r = await kustomize('cells/e1/app');
-  assert.equal(readFileSync(join(work, 'log'), 'utf8'), 'kustomize cells/e1/app\n');
+  assert.equal(readFileSync(join(work, 'log'), 'utf8'), 'kustomize cells/e1/app --load-restrictor=LoadRestrictionsNone\n');
   assert.deepEqual(r, { ok: true, data: readFileSync(join(fakes, 'kubectl.d/render-e1.yaml'), 'utf8') });
 });
 

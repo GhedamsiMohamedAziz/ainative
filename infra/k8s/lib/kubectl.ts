@@ -35,8 +35,13 @@ function failure<T>(r: Run, what: string, code: 'check_failed' | 'context_mismat
   return fail(code, `${what} a échoué${reason}`, { exitCode: r.code });
 }
 
+// Une surcouche de cellule lit ../cell.env (ConfigMap aziz-cell), hors de son dossier : kustomize le refuse sans
+// ce drapeau, qu'aucun fichier ne peut porter. render.test.ts n'admet que ../cell.env comme lecture hors du dossier.
+// piggy: `kubectl apply -k` n'accepte pas ce drapeau ; voie de montée : toujours rendre par kustomize() puis apply().
+export const KUSTOMIZE_FLAGS = ['--load-restrictor=LoadRestrictionsNone'] as const;
+
 export async function kustomize(dir: string): Promise<ScriptResult<string>> {
-  const r = await kubectl(['kustomize', dir]);
+  const r = await kubectl(['kustomize', dir, ...KUSTOMIZE_FLAGS]);
   return !r.missing && r.code === 0 ? ok(r.stdout) : failure(r, `kubectl kustomize ${dir}`, 'check_failed');
 }
 
@@ -49,6 +54,17 @@ export async function apply(manifests: string | KubeObject[], opts: { dryRun: 's
   const applied = r.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
   for (const name of applied) process.stderr.write(`apply${opts.dryRun === 'server' ? ' (dry-run)' : ''} ${name}\n`);
   return ok({ applied });
+}
+
+// Création seule (jamais de mise à jour) : sans l'annotation last-applied qu'`apply` côté client recopie, donc
+// sans double des données d'un Secret. Mêmes garanties de sortie qu'`apply`.
+export async function create(objects: KubeObject[]): Promise<ScriptResult<{ created: string[] }>> {
+  const input = JSON.stringify({ apiVersion: 'v1', kind: 'List', items: objects });
+  const r = await kubectl(['create', '-o', 'name', '-f', '-'], input);
+  if (r.missing || r.code !== 0) return failure(r, 'kubectl create', 'check_failed', false);
+  const created = r.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+  for (const name of created) process.stderr.write(`create ${name}\n`);
+  return ok({ created });
 }
 
 export async function waitRollout(ns: string, name: string, seconds: number): Promise<ScriptResult<{ name: string }>> {

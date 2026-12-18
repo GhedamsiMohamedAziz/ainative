@@ -1,0 +1,31 @@
+# Serveur de modèle local (P5-T026 ; A 3.1, ADR p5-02) : conteneur vLLM désigné par son empreinte (images.lock.json),
+# à l'écoute sur l'adresse privée seule, jeton d'API lu dans un fichier. Fiche : docs/ops/model-server.md.
+# Installation : /etc/systemd/system/aziz-vllm.service ; réglages : /etc/aziz-model/vllm.env (vllm.env.example).
+[Unit]
+Description=aziz : serveur de modèle local vLLM
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/aziz-model/vllm.env
+ExecStartPre=-/usr/bin/docker rm --force aziz-vllm
+# --network host : vLLM écoute directement sur ${VLLM_HOST} (adresse privée), jamais sur 0.0.0.0.
+# Le jeton n'apparaît ni dans cette unité ni dans la liste des processus : --env-file lit VLLM_API_KEY dans le fichier.
+ExecStart=/usr/bin/docker run --rm --name aziz-vllm --network host --ipc host --gpus all \
+  --env-file ${VLLM_API_TOKEN_FILE} \
+  --env HF_HUB_OFFLINE=${VLLM_OFFLINE} \
+  --volume /var/lib/aziz-model/cache:/root/.cache/huggingface \
+  docker.io/vllm/vllm-openai@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56 \
+  ${VLLM_MODEL} \
+  --host ${VLLM_HOST} --port ${VLLM_PORT} \
+  --served-model-name ${VLLM_SERVED_NAME} \
+  --gpu-memory-utilization ${VLLM_GPU_MEMORY_UTILIZATION} \
+  --max-model-len ${VLLM_MAX_MODEL_LEN}
+ExecStop=/usr/bin/docker stop --time 30 aziz-vllm
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target

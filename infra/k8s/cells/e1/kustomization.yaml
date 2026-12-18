@@ -1,0 +1,7 @@
+# Cellule e1 : les deux espaces de la cellule. Le niveau grappe (cluster/) s'applique à part, avant.
+# Rendu : kubectl kustomize --load-restrictor=LoadRestrictionsNone (lib/kubectl.ts, KUSTOMIZE_FLAGS).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - app
+  - office
