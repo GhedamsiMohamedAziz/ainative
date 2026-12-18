@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkImages, checkLicenses } from './check-licenses.js';
+import { checkImages, checkLicenses, checkNpmrc } from './check-licenses.js';
 
 const digest = 'a'.repeat(64);
 const allowlist = {
@@ -23,4 +23,25 @@ test('image non épinglée refusée', () => {
   assert.equal(checkImages('image: postgres:18', allowlist).ok, false);
   assert.deepEqual(checkImages(`services:\n  db:\n    image: postgres:18@sha256:${digest}\n`, allowlist), { ok: true, offenders: [] });
   assert.equal(checkImages(`    image: redis:8@sha256:${digest}`, allowlist).ok, false);
+});
+
+test('ignore-scripts exigé', () => {
+  assert.deepEqual(checkNpmrc('engine-strict=true\n'), { ok: false, missing: ['ignore-scripts=true'] });
+  assert.deepEqual(checkNpmrc('ignore-scripts=true\n'), { ok: false, missing: ['engine-strict=true'] });
+});
+
+test('réglage présent', () => {
+  assert.deepEqual(checkNpmrc('ignore-scripts=true\nengine-strict=true\ninclude-workspace-root=true\n'), { ok: true, missing: [] });
+});
+
+test('valeur contraire refusée', () => {
+  assert.equal(checkNpmrc('ignore-scripts=false\nengine-strict=true\n').ok, false);
+  assert.equal(checkNpmrc('# ignore-scripts=true\nengine-strict=true\n').ok, false);
+  assert.equal(checkNpmrc('; ignore-scripts=true\nengine-strict=true\n').ok, false);
+  // La dernière valeur l'emporte.
+  assert.equal(checkNpmrc('ignore-scripts=true\nignore-scripts=false\nengine-strict=true\n').ok, false);
+});
+
+test('espaces tolérés', () => {
+  assert.equal(checkNpmrc('ignore-scripts = true\r\n  engine-strict=true  \n').ok, true);
 });

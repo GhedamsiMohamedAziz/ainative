@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { dirOf, isLocale, LOCALES } from '../../lib/i18n';
-// Feuilles components/ui/styles/*.css : importées ici par P1-T043.
+import '../../components/ui/styles/tokens.css';
+import '../../components/ui/styles/base.css';
 
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));

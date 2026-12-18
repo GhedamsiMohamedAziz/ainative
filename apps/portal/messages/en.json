@@ -5,6 +5,7 @@
     "tenantSwitcher": { "label": "Switch organisation" },
     "localeSwitcher": { "label": "Language" },
     "locale": { "fr": "Français", "ar": "العربية", "en": "English" },
-    "notFound": { "title": "Page not found" }
+    "notFound": { "title": "Page not found" },
+    "common": { "loading": "Loading…", "loadMore": "Show more", "cancel": "Cancel", "confirm": "Confirm", "close": "Close" }
   }
 }
