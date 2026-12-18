@@ -1,0 +1,23 @@
+{
+  "name": "@aziz/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node dist/main.js",
+    "build": "tsc -p tsconfig.json --outDir dist --noEmit false",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "node --import tsx --test --test-concurrency=1 \"src/**/*.test.ts\" \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@aziz/shared": "workspace:*",
+    "fastify": "^5.12.10",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1",
+    "pg-boss": "^12.43.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  }
+}

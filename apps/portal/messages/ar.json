@@ -1,0 +1,10 @@
+{
+  "shell": {
+    "app": { "title": "عزيز" },
+    "nav": { "files": "الملفات", "data": "البيانات", "agents": "الوكلاء", "inbox": "صندوق الوارد", "admin": "الإدارة", "home": "الرئيسية" },
+    "tenantSwitcher": { "label": "تغيير المؤسسة" },
+    "localeSwitcher": { "label": "اللغة" },
+    "locale": { "fr": "Français", "ar": "العربية", "en": "English" },
+    "notFound": { "title": "الصفحة غير موجودة" }
+  }
+}

@@ -7,15 +7,19 @@
     "node": "22"
   },
   "scripts": {
+    "typecheck": "tsc -p tsconfig.base.json",
+    "lint": "eslint scripts",
     "test": "node --import tsx --test \"scripts/*.test.ts\" \"infra/keycloak/*.test.ts\"",
     "licenses": "tsx scripts/check-licenses.ts",
-    "ci:1": "pnpm -r --if-present run typecheck && pnpm -r --if-present run lint && pnpm -r --if-present run test && pnpm run licenses",
+    "ci:1": "pnpm -r --if-present run typecheck && pnpm -r --if-present run lint && pnpm -r --if-present run test && pnpm run licenses && tsx scripts/check-css-logical.ts",
     "ci:2": "REQUIRE_DB=1 pnpm --filter ./services/api run test",
     "ci:3": "playwright test -c tests/e2e/playwright.config.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
     "tsx": "^4.23.16",
-    "typescript": "^7.1.2"
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0"
   }
 }

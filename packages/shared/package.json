@@ -8,6 +8,10 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
     "test": "node --import tsx --test --test-concurrency=1 \"src/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0"
   }
 }
