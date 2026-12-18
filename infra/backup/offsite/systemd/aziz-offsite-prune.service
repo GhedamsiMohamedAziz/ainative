@@ -1,0 +1,19 @@
+# Purge des copies de plus de OFFSITE_RETENTION_DAYS jours (B.6.3, B.7) : P5-T011. Déclenché par aziz-offsite-prune.timer.
+[Unit]
+Description=Purge hors site des copies expirées
+# Disque chiffré monté, sinon rien n'est écrit en clair sur le disque système (docs/ops/offsite-host.md, étape 2)
+RequiresMountsFor=/srv/aziz-offsite
+
+[Service]
+Type=oneshot
+User=aziz-offsite
+Group=aziz-offsite
+EnvironmentFile=/etc/aziz-offsite/offsite.env
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/aziz-offsite
+CacheDirectory=aziz-offsite
+Environment=XDG_CACHE_HOME=/var/cache/aziz-offsite
+ExecStart=/opt/aziz-offsite/prune.sh ${AZIZ_CELL_ID}

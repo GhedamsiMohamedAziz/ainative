@@ -1,0 +1,17 @@
+# Configuration rclone de la machine hors site (B.2.8, B.6.3) : P5-T011.
+# À copier dans /etc/aziz-offsite/rclone.conf (propriétaire aziz-offsite, mode 0600), puis remplacer chaque <…>.
+# Un distant par cellule, nommé exactement comme la cellule : pull.sh lit <cellId>:aziz-<cellId>-<jeu>.
+# Clé offsite-ro : lecture et liste de aziz-<cellId>-files, -pg et -anchors seulement. Jamais dans le dépôt ni dans la grappe.
+[<cellId>]
+type = s3
+provider = Other
+# Hôte backup.<CELL_HOST> de la cellule (si OBJECTSTORE_ENDPOINT est une offre S3 externe : son adresse, B.2.8)
+endpoint = https://backup.<CELL_HOST>
+# Adressage par chemin : https://backup.<CELL_HOST>/<seau>/<clé>
+force_path_style = true
+# Région du stockage objet (Garage : « garage », sauf réglage contraire)
+region = <région>
+access_key_id = <identifiant de la clé offsite-ro>
+secret_access_key = <secret de la clé offsite-ro>
+# La clé n'a aucun droit d'écriture : ne jamais tenter de créer un seau
+no_check_bucket = true

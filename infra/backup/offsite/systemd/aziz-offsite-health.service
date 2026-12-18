@@ -1,0 +1,19 @@
+# Sonde de la cellule et des copies (A 5.14, B.6.3) : P5-T011. Déclenché par aziz-offsite-health.timer.
+[Unit]
+Description=Sonde hors site de la cellule
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=aziz-offsite
+Group=aziz-offsite
+EnvironmentFile=/etc/aziz-offsite/offsite.env
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/aziz-offsite
+CacheDirectory=aziz-offsite
+Environment=XDG_CACHE_HOME=/var/cache/aziz-offsite
+ExecStart=/opt/aziz-offsite/healthcheck.sh ${AZIZ_CELL_ID}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Faux sendmail des tests hors site (P5-T011) : chaque message lu sur l'entrée va dans un fichier de $FAKE_SENDMAIL_DIR.
+set -eu
+cat > "$(mktemp "$FAKE_SENDMAIL_DIR/mail.XXXXXX")"

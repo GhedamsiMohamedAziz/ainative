@@ -1,8 +1,8 @@
-// Tests de la machine hors site (B.6.3), sur faux rclone : P5-T010.
+// Tests de la machine hors site (B.6.3), sur faux rclone, curl, sendmail et df : P5-T010, P5-T011.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -118,4 +118,93 @@ test('hors site: purge refusée', () => {
   const r = b.run('prune.sh', 'c1');
   assert.equal(r.status, 1);
   assert.ok(existsSync(join(b.cell, 'pg', 'base/old.tar')));
+});
+
+/** Machine saine : tirages frais, reçu de la veille, sauvegarde de base récente, adresses en 200, disque à moitié plein. */
+function sonde() {
+  const b = bac();
+  const mails = join(b.env.OFFSITE_ROOT, '..', 'mails');
+  mkdirSync(mails, { recursive: true });
+  Object.assign(b.env, { CELL_HOST: 'c1.aziz.example.tn', ALERT_EMAIL: 'astreinte@example.tn', FAKE_SENDMAIL_DIR: mails });
+  for (const set of ['pg', 'files', 'anchors']) b.put(join(b.cell, 'state', `${set}.last-ok.json`), '{}');
+  const veille = new Date(Date.now() - DAY).toISOString().slice(0, 10);
+  b.put(join(b.cell, 'anchors', 'receipts', veille.slice(0, 4), veille.slice(5, 7), `${veille}.json`), '{}');
+  b.put(join(b.cell, 'pg', 'aziz-postgres', 'base', '20261218T010000', 'data.tar'), 'x', 3_600_000);
+  const check = () => {
+    const r = b.run('healthcheck.sh', 'c1');
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(readFileSync(join(b.cell, 'state', 'health.json'), 'utf8')) as {
+      rules: { rule: string; ok: boolean; value: string; threshold: string; failures: number }[];
+    };
+  };
+  const rule = (h: ReturnType<typeof check>, name: string) => h.rules.find((r) => r.rule === name);
+  const sent = () => readdirSync(mails).sort().map((f) => readFileSync(join(mails, f), 'utf8'));
+  return { ...b, env: b.env as Record<string, string | undefined>, check, rule, sent };
+}
+
+test('sonde: tirage ancien', () => {
+  const s = sonde();
+  s.put(join(s.cell, 'state', 'pg.last-ok.json'), '{}', 61 * 60_000);
+  s.check();
+  const h = s.check();
+  assert.equal(h.rules.length, 9);
+  assert.deepEqual(h.rules.filter((r) => !r.ok).map((r) => r.rule), ['pull-pg']);
+  assert.equal(s.rule(h, 'pull-pg')?.failures, 2);
+  assert.deepEqual(s.sent(), []);
+});
+
+test('sonde: courriel sans contenu', () => {
+  const s = sonde();
+  s.put(join(s.cell, 'state', 'pg.last-ok.json'), '{}', 61 * 60_000);
+  for (let i = 0; i < 3; i++) s.check();
+  const mails = s.sent();
+  assert.equal(mails.length, 1);
+  const [head = '', body = ''] = (mails[0] ?? '').split('\n\n');
+  assert.match(head, /^Subject: \[aziz\]\[c1\]\[pull-pg\] échec$/m);
+  assert.match(head, /^To: astreinte@example\.tn$/m);
+  assert.deepEqual(body.trimEnd().split('\n'), ['règle : pull-pg', 'mesure : 61 min', 'seuil : 60 min']);
+  s.check();
+  assert.equal(s.sent().length, 1, 'rappel avant 30 minutes');
+});
+
+test('sonde: rétablissement', () => {
+  const s = sonde();
+  s.env.FAKE_CURL_CODE = '503';
+  for (let i = 0; i < 3; i++) s.check();
+  assert.equal(s.sent().length, 3);
+  delete s.env.FAKE_CURL_CODE;
+  const h = s.check();
+  s.check();
+  assert.ok(h.rules.every((r) => r.ok && r.failures === 0));
+  const back = s.sent().filter((m) => m.includes('rétabli'));
+  assert.equal(back.length, 3);
+  assert.equal(back.filter((m) => /^Subject: \[aziz\]\[c1\]\[healthz\] rétabli$/m.test(m)).length, 1);
+});
+
+test('sonde: disque', () => {
+  const s = sonde();
+  s.env.FAKE_DF_USED = '90';
+  const h = s.check();
+  assert.deepEqual(h.rules.filter((r) => !r.ok).map((r) => r.rule), ['disk']);
+  assert.equal(s.rule(h, 'disk')?.value, '10 %');
+  assert.equal(s.rule(h, 'disk')?.threshold, '15 %');
+});
+
+test('systemd: unités valides', (t) => {
+  if (spawnSync('systemd-analyze', ['--version']).status !== 0) return t.skip('systemd-analyze absent');
+  // Racine factice : les chemins des unités (scripts, configuration) y existent, sans rien installer sur la machine.
+  const root = mkdtempSync(join(tmpdir(), 'offsite-units-'));
+  const units = join(root, 'etc', 'systemd', 'system');
+  cpSync(join(here, 'systemd'), units, { recursive: true });
+  for (const f of ['pull.sh', 'prune.sh', 'healthcheck.sh']) cpSync(join(here, f), join(root, 'opt', 'aziz-offsite', f));
+  // Cibles citées par les dépendances implicites de systemd : vides, pour ne pas dépendre des unités de la machine de test.
+  const lib = join(root, 'usr', 'lib', 'systemd', 'system');
+  mkdirSync(lib, { recursive: true });
+  for (const t of ['sysinit', 'basic', 'shutdown', 'timers', 'network-online', 'time-set', 'time-sync']) writeFileSync(join(lib, `${t}.target`), '[Unit]\n');
+  const names = readdirSync(units).sort();
+  assert.deepEqual(names, ['aziz-offsite-health.service', 'aziz-offsite-health.timer', 'aziz-offsite-prune.service',
+    'aziz-offsite-prune.timer', 'aziz-offsite-pull.service', 'aziz-offsite-pull.timer']);
+  const r = spawnSync('systemd-analyze', ['verify', `--root=${root}`, ...names.map((n) => join(units, n))], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stderr.trim(), '');
 });
