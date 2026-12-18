@@ -5,6 +5,7 @@
     "tenantSwitcher": { "label": "Changer d'organisation" },
     "localeSwitcher": { "label": "Langue" },
     "locale": { "fr": "Français", "ar": "العربية", "en": "English" },
-    "notFound": { "title": "Page introuvable" }
+    "notFound": { "title": "Page introuvable" },
+    "common": { "loading": "Chargement…", "loadMore": "Afficher la suite", "cancel": "Annuler", "confirm": "Confirmer", "close": "Fermer" }
   }
 }
