@@ -16,3 +16,5 @@ export * from './schemas/tenant-settings.js';
 export * from './schemas/approval.js';
 export * from './schemas/queue.js';
 export * from './schemas/audit-detail.js';
+export * from './schemas/migration-plan.js';
+export * from './schemas/data.js';
