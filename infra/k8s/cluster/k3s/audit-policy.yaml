@@ -1,0 +1,43 @@
+# Journal d'audit de l'API Kubernetes (B.8.5), copié en /etc/rancher/k3s/audit-policy.yaml. La première règle
+# applicable l'emporte : aucune règle Request ou RequestResponse ne peut viser secrets ni configmaps (k3s.test.ts).
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+  - RequestReceived
+rules:
+  # Tout verbe sur secrets et configmaps : métadonnées seulement, jamais le corps.
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: ["secrets", "configmaps"]
+  # Entrée dans un pod : identité, pod visé, heure.
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: ["pods/exec", "pods/attach", "pods/portforward"]
+  # Lectures des composants du système et sondes : non enregistrées.
+  - level: None
+    verbs: ["get", "list", "watch"]
+    userGroups: ["system:nodes", "system:serviceaccounts"]
+  - level: None
+    verbs: ["get", "list", "watch"]
+    users:
+      - "system:apiserver"
+      - "system:kube-controller-manager"
+      - "system:kube-scheduler"
+      - "system:kube-proxy"
+      - "system:k3s-controller"           # à confirmer à l'installation
+  - level: None
+    nonResourceURLs: ["/healthz*", "/livez*", "/readyz*", "/version", "/metrics"]
+  # Écritures sur rôles, liaisons, politiques réseau, espaces de noms : requête et réponse.
+  - level: RequestResponse
+    verbs: ["create", "update", "patch", "delete", "deletecollection"]
+    resources:
+      - group: "rbac.authorization.k8s.io"
+        resources: ["roles", "rolebindings", "clusterroles", "clusterrolebindings"]
+      - group: "networking.k8s.io"
+        resources: ["networkpolicies"]
+      - group: ""
+        resources: ["namespaces"]
+  # Autres écritures, et lectures d'un humain (scénario 19) : métadonnées.
+  - level: Metadata

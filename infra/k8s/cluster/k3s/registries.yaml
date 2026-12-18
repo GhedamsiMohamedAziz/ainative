@@ -1,0 +1,12 @@
+# Registre des images (B.1.3 : REGISTRY), copié en /etc/rancher/k3s/registries.yaml sur chaque nœud.
+# <REGISTRY_HOST> : partie hôte[:port] de REGISTRY. Le compte est en lecture seule ; son mot de passe est écrit
+# sur le nœud à l'installation (fichier 0600), jamais dans le dépôt. Clés à confirmer à l'installation.
+mirrors:
+  "<REGISTRY_HOST>":
+    endpoint:
+      - "https://<REGISTRY_HOST>"
+configs:
+  "<REGISTRY_HOST>":
+    auth:
+      username: "<REGISTRY_READ_USER>"
+      password: "<REGISTRY_READ_PASSWORD>"

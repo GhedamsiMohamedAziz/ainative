@@ -1,0 +1,17 @@
+# Nœud serveur k3s (A 7.4), copié en /etc/rancher/k3s/config.yaml. <VIP_API> : valeur de cell.env, posée à
+# l'installation (docs/ops/install-cell.md). Ce fichier est celui du premier serveur ; les deux autres retirent
+# cluster-init et ajoutent `server: https://<VIP_API>:6443` et `token-file: /etc/rancher/k3s/token`.
+# Noms d'options à confirmer à l'installation contre la version de k3s retenue.
+cluster-init: true                      # etcd embarqué, premier membre
+tls-san: ["<VIP_API>"]
+disable: ["traefik", "servicelb"]       # entrée : HAProxy ; adresse virtuelle : kube-vip
+secrets-encryption: true                # scénario 17 # à confirmer à l'installation
+flannel-backend: "wireguard-native"     # trafic de pods chiffré entre nœuds # à confirmer à l'installation
+protect-kernel-defaults: true           # exige les sysctl du noyau réglés avant le premier démarrage
+kube-apiserver-arg:                     # à confirmer à l'installation
+  - "audit-log-path=/var/log/k3s/audit.log"
+  - "audit-policy-file=/etc/rancher/k3s/audit-policy.yaml"
+  - "audit-log-maxage=30"
+  - "admission-control-config-file=/etc/rancher/k3s/admission.yaml"
+etcd-snapshot-schedule-cron: "0 */6 * * *"
+etcd-snapshot-retention: 20
