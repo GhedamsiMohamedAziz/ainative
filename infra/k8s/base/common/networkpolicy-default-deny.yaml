@@ -1,0 +1,10 @@
+# B.4.1, convention 1 : tout pod de l'espace, entrée et sortie refusées, aucune règle.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-common-default-deny
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress

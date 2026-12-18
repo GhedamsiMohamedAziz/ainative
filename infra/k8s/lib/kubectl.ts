@@ -35,8 +35,13 @@ function failure<T>(r: Run, what: string, code: 'check_failed' | 'context_mismat
   return fail(code, `${what} a échoué${reason}`, { exitCode: r.code });
 }
 
+// Une surcouche de cellule lit ../cell.env (ConfigMap aziz-cell), hors de son dossier : kustomize le refuse sans
+// ce drapeau, qu'aucun fichier ne peut porter. render.test.ts n'admet que ../cell.env comme lecture hors du dossier.
+// piggy: `kubectl apply -k` n'accepte pas ce drapeau ; voie de montée : toujours rendre par kustomize() puis apply().
+export const KUSTOMIZE_FLAGS = ['--load-restrictor=LoadRestrictionsNone'] as const;
+
 export async function kustomize(dir: string): Promise<ScriptResult<string>> {
-  const r = await kubectl(['kustomize', dir]);
+  const r = await kubectl(['kustomize', dir, ...KUSTOMIZE_FLAGS]);
   return !r.missing && r.code === 0 ? ok(r.stdout) : failure(r, `kubectl kustomize ${dir}`, 'check_failed');
 }
 

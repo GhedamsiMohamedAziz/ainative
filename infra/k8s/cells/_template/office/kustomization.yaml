@@ -1,0 +1,37 @@
+# Espace aziz-__CELL_ID__-office (zone office) : Collabora seul, profil baseline (A 5.2, 5.8).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aziz-__CELL_ID__-office
+resources:
+  - ../../../base/common
+  - ../../../base/collabora
+configMapGenerator:
+  - name: aziz-cell
+    envs:
+      - ../cell.env
+    options:
+      disableNameSuffixHash: true
+patches:
+  - path: sizing.yaml
+  - target: { kind: Namespace }
+    patch: |
+      - op: replace
+        path: /metadata/labels/pod-security.kubernetes.io~1enforce
+        value: baseline
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: aziz
+      aziz.io/cell: __CELL_ID__
+      aziz.io/zone: office
+    includeTemplates: true
+replacements:
+  - source: { kind: Namespace, fieldPath: metadata.name }
+    targets:
+      - select: { kind: Namespace }
+        fieldPaths: ['metadata.labels.[app.kubernetes.io/name]']
+        options: { create: true }
+  # base/collabora/ingress.yaml porte office.cell.invalid.
+  - source: { kind: ConfigMap, name: aziz-cell, fieldPath: data.OFFICE_HOST }
+    targets:
+      - select: { kind: Ingress }
+        fieldPaths: ['spec.rules.*.host', 'spec.tls.*.hosts.*']

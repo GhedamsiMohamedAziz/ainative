@@ -1,0 +1,10 @@
+# Base commune de tout espace de cellule (A 5.2, B.4.1 conventions 1 et 2). L'espace s'appelle `aziz-cell` ici :
+# la surcouche le renomme par son champ `namespace` et pose les étiquettes aziz.io/cell et aziz.io/zone.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - networkpolicy-default-deny.yaml
+  - networkpolicy-dns.yaml
+  - limitrange.yaml
+  - serviceaccount-default.yaml

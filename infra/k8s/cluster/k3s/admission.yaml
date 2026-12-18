@@ -1,0 +1,20 @@
+# Sécurité de pod par défaut de la grappe (A 5.2), copiée en /etc/rancher/k3s/admission.yaml. Chaque espace aziz-*
+# fixe son propre niveau par étiquette (restricted, baseline pour office) ; seuls les espaces d'éditeur sont exemptés.
+apiVersion: apiserver.config.k8s.io/v1
+kind: AdmissionConfiguration
+plugins:
+  - name: PodSecurity
+    configuration:
+      apiVersion: pod-security.admission.config.k8s.io/v1
+      kind: PodSecurityConfiguration
+      defaults:
+        enforce: "baseline"
+        enforce-version: "latest"
+        audit: "restricted"
+        audit-version: "latest"
+        warn: "restricted"
+        warn-version: "latest"
+      exemptions:
+        usernames: []
+        runtimeClasses: []
+        namespaces: ["kube-system", "cnpg-system", "cert-manager"]
