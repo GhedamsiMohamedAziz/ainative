@@ -1,0 +1,10 @@
+{
+  "shell": {
+    "app": { "title": "Aziz" },
+    "nav": { "files": "Fichiers", "data": "Données", "agents": "Agents", "inbox": "Boîte de réception", "admin": "Administration", "home": "Accueil" },
+    "tenantSwitcher": { "label": "Changer d'organisation" },
+    "localeSwitcher": { "label": "Langue" },
+    "locale": { "fr": "Français", "ar": "العربية", "en": "English" },
+    "notFound": { "title": "Page introuvable" }
+  }
+}
