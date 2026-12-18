@@ -11,3 +11,4 @@ export * from './tools.js';
 export * from './errors.js';
 export * from './canonical-json.js';
 export * from './schemas/defs.js';
+export * from './authz.js';
