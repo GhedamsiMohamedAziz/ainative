@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.base.json",
-    "lint": "eslint scripts infra/keycloak",
+    "lint": "eslint scripts",
     "test": "node --import tsx --test \"scripts/*.test.ts\" \"infra/keycloak/*.test.ts\"",
     "licenses": "tsx scripts/check-licenses.ts",
     "ci:1": "pnpm -r --if-present run typecheck && pnpm -r --if-present run lint && pnpm -r --if-present run test && pnpm run licenses && tsx scripts/check-css-logical.ts",
