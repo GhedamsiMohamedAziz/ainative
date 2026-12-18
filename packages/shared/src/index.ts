@@ -11,6 +11,7 @@ export * from './tools.js';
 export * from './errors.js';
 export * from './canonical-json.js';
 export * from './schemas/defs.js';
+export * from './authz.js';
 export * from './schemas/tenant-settings.js';
 export * from './schemas/approval.js';
 export * from './schemas/queue.js';
