@@ -55,7 +55,8 @@ test('hors site: objet changé', () => {
   assert.equal(b.run('pull.sh', 'c1', 'pg').status, 0);
   const lastOk = join(b.cell, 'state', 'pg.last-ok.json');
   const before = readFileSync(lastOk, 'utf8');
-  const old = new Date(Date.now() - 60_000);
+  // Date ronde à la seconde : mtimeMs relu sans erreur d'arrondi selon le système de fichiers.
+  const old = new Date(Math.floor((Date.now() - 60_000) / 1000) * 1000);
   utimesSync(lastOk, old, old);
   b.source('pg', 'wal/0001', 'v2');
   const r = b.run('pull.sh', 'c1', 'pg');
