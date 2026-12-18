@@ -1,0 +1,29 @@
+/* Jetons de l'interface (P1-T043). Contrastes texte/fond ≥ 4,5:1 (AA). */
+:root {
+  --ui-color-text: #1f2328;          /* 15,8:1 sur --ui-color-bg */
+  --ui-color-text-muted: #57606a;    /* 6,4:1 sur --ui-color-bg */
+  --ui-color-bg: #ffffff;
+  --ui-color-surface: #f6f8fa;
+  --ui-color-border: #8c959f;        /* 3:1 (éléments non textuels) */
+  --ui-color-primary: #0b57d0;       /* 6,4:1 avec #fff */
+  --ui-color-on-primary: #ffffff;
+  --ui-color-danger: #b3261e;        /* 6,5:1 avec #fff */
+  --ui-color-on-danger: #ffffff;
+  --ui-color-info-bg: #e8f0fe;       /* fonds d’état : texte --ui-color-text ≥ 13,4:1 */
+  --ui-color-success-bg: #e6f4ea;
+  --ui-color-warning-bg: #fef7e0;
+  --ui-color-danger-bg: #fce8e6;
+  --ui-color-focus: #0b57d0;
+
+  --ui-space-1: 0.25rem;
+  --ui-space-2: 0.5rem;
+  --ui-space-3: 0.75rem;
+  --ui-space-4: 1rem;
+  --ui-space-6: 1.5rem;
+
+  --ui-radius-1: 0.25rem;
+  --ui-radius-2: 0.5rem;
+  --ui-radius-pill: 999px;
+
+  --ui-font: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans Arabic", sans-serif;
+}

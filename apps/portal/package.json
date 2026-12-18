@@ -9,7 +9,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "node --import tsx --test --test-concurrency=1 \"lib/**/*.test.ts\" \"messages/*.test.ts\" \"middleware.test.ts\""
+    "test": "node --import tsx --test --test-concurrency=1 \"lib/**/*.test.ts\" \"messages/*.test.ts\" \"middleware.test.ts\" \"components/**/*.test.tsx\""
   },
   "dependencies": {
     "@aziz/shared": "workspace:*",

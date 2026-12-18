@@ -5,6 +5,7 @@
     "tenantSwitcher": { "label": "تغيير المؤسسة" },
     "localeSwitcher": { "label": "اللغة" },
     "locale": { "fr": "Français", "ar": "العربية", "en": "English" },
-    "notFound": { "title": "الصفحة غير موجودة" }
+    "notFound": { "title": "الصفحة غير موجودة" },
+    "common": { "loading": "جارٍ التحميل…", "loadMore": "عرض المزيد", "cancel": "إلغاء", "confirm": "تأكيد", "close": "إغلاق" }
   }
 }
