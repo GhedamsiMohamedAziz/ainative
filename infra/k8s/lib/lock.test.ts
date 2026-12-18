@@ -70,7 +70,9 @@ test('verrou: fichier du dépôt', () => {
   const { lock, issues } = readImageLock();
   assert.deepEqual(issues, []);
   assert.ok(lock.images.length >= 25);
-  assert.deepEqual(lock.manifests, []);
+  // Rempli par P5-T004 : seuls les composants de cluster/ qui ont un dossier vendor/ (A 4).
+  const vendored = new Set(['cert-manager', 'cnpg', 'ingress-controller', 'storage', 'vip']);
+  assert.deepEqual(lock.manifests.filter((m) => !vendored.has(m.component)), []);
   const dir = mkdtempSync(join(tmpdir(), 'aziz-lock-'));
   try {
     writeFileSync(join(dir, 'bad.json'), '{ pas du JSON');

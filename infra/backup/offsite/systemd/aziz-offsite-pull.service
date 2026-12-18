@@ -1,0 +1,26 @@
+# Tirage des jeux de sauvegarde de la cellule (B.6.3, B.7) : P5-T011. Déclenché par aziz-offsite-pull.timer.
+# pg et anchors à chaque passage (15 minutes) ; files seulement si son dernier tirage a plus de 6 heures.
+# Un tirage en échec n'empêche pas les suivants (préfixe « - ») : la sonde lit state/<jeu>.json.
+# piggy: un seul service pour les trois jeux, un tirage files long retarde pg ; voie de montée : unités gabarits aziz-offsite-pull@<jeu>
+[Unit]
+Description=Tirage hors site des sauvegardes de la cellule
+Wants=network-online.target
+After=network-online.target
+# Disque chiffré monté, sinon rien n'est écrit en clair sur le disque système (docs/ops/offsite-host.md, étape 2)
+RequiresMountsFor=/srv/aziz-offsite
+
+[Service]
+Type=oneshot
+User=aziz-offsite
+Group=aziz-offsite
+EnvironmentFile=/etc/aziz-offsite/offsite.env
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/aziz-offsite
+CacheDirectory=aziz-offsite
+Environment=XDG_CACHE_HOME=/var/cache/aziz-offsite
+ExecStart=-/opt/aziz-offsite/pull.sh ${AZIZ_CELL_ID} pg
+ExecStart=-/opt/aziz-offsite/pull.sh ${AZIZ_CELL_ID} anchors
+ExecStart=-/bin/sh -c 'test -n "$$(find "$${OFFSITE_ROOT:-/srv/aziz-offsite}/$$AZIZ_CELL_ID/state/files.json" -mmin -355 2>/dev/null)" || exec /opt/aziz-offsite/pull.sh "$$AZIZ_CELL_ID" files'

@@ -1,0 +1,10 @@
+# Toutes les 15 minutes (B.7) : P5-T011.
+[Unit]
+Description=Tirage hors site toutes les 15 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
