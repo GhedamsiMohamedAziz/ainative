@@ -1,0 +1,4 @@
+#!/bin/sh
+# Faux df des tests hors site (P5-T011) : sortie de `df -P` avec $FAKE_DF_USED % occupés (défaut 50).
+used=${FAKE_DF_USED:-50}
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfake 1000 %d %d %d%% /\n' "$((used * 10))" "$((1000 - used * 10))" "$used"

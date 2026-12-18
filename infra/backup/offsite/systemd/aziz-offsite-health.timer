@@ -1,0 +1,10 @@
+# Chaque minute (B.7) : P5-T011.
+[Unit]
+Description=Sonde hors site chaque minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00 UTC
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

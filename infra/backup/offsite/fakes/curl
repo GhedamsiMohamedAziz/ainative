@@ -1,0 +1,5 @@
+#!/bin/sh
+# Faux curl des tests hors site (P5-T011) : rend le code HTTP $FAKE_CURL_CODE (défaut 200) pour toute adresse.
+# Chaque appel est journalisé dans $FAKE_CURL_LOG.
+printf '%s\n' "$*" >> "${FAKE_CURL_LOG:-/dev/null}"
+printf '%s' "${FAKE_CURL_CODE:-200}"
