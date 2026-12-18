@@ -1,0 +1,29 @@
+{
+	skip_install_trust
+}
+
+id.aziz.localhost {
+	tls internal
+	reverse_proxy keycloak:8080
+}
+
+office.aziz.localhost {
+	tls internal
+	reverse_proxy collabora:9980
+}
+
+aziz.localhost {
+	tls internal
+	@api path /api/* /mcp/*
+	handle @api {
+		reverse_proxy api-web:8080
+	}
+	# piggy: repli S1 ; liste exacte des préfixes après S1
+	@opencloud not path / /fr* /ar* /en* /auth/* /bff/* /_next/* /api/* /mcp/*
+	handle @opencloud {
+		reverse_proxy opencloud:9200
+	}
+	handle {
+		reverse_proxy portal:3000
+	}
+}

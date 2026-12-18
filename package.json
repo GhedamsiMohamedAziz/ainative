@@ -1,0 +1,21 @@
+{
+  "name": "aziz",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "test": "node --import tsx --test \"scripts/*.test.ts\" \"infra/keycloak/*.test.ts\"",
+    "licenses": "tsx scripts/check-licenses.ts",
+    "ci:1": "pnpm -r --if-present run typecheck && pnpm -r --if-present run lint && pnpm -r --if-present run test && pnpm run licenses",
+    "ci:2": "REQUIRE_DB=1 pnpm --filter ./services/api run test",
+    "ci:3": "playwright test -c tests/e2e/playwright.config.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}
