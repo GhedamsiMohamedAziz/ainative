@@ -2,9 +2,15 @@
 
 Fiche de P5-T011 (chapitre D, 3.10). Scripts : `infra/backup/offsite/` (P5-T010, P5-T011). Contrats : A 5.12, A 5.14, B.2.8, B.6.3, B.7, D 4.4.
 
+## But
+
 La machine hors site **tire** les sauvegardes de la cellule (modèle par tirage) : elle lit les seaux `aziz-<cellId>-pg`, `-files` et `-anchors` par l'hôte `backup.<CELL_HOST>` avec la clé `offsite-ro`, en lecture seule. La grappe ne connaît ni la machine ni ses identifiants : une plateforme compromise ne peut pas effacer la copie (scénario 18). La machine surveille aussi la cellule de l'extérieur et envoie elle-même ses courriels d'alerte.
 
 Ce qu'elle ne fait jamais : écrire dans un seau de la cellule ; détenir la clé maîtresse, un `Secret` de la grappe ou le jeton k3s ; exécuter Node ; recevoir une connexion de la grappe.
+
+## Préalables
+
+Les exigences de la section 1, réunies avant de commencer ; ADR `p5-06-sauvegarde-par-tirage` accepté ; cellule déployée, `backup.<CELL_HOST>` résolu.
 
 ## 1. Prérequis
 
@@ -18,6 +24,10 @@ Ce qu'elle ne fait jamais : écrire dans un seau de la cellule ; détenir la cl�
 | Personnes | L'exploitant (poste d'administration avec accès à la grappe) et un dépositaire du lot de séquestre (étape 2) |
 
 Notations : `<cellId>` (ex. `c1`), `<CELL_HOST>` (ex. `c1.aziz.example.tn`), `<ALERT_EMAIL>` : valeurs de `infra/k8s/cells/<cellId>/cell.env`.
+
+## Étapes
+
+Sections 2 à 10, dans l'ordre ; la section 11 décrit l'exploitation courante.
 
 ## 2. Disque chiffré
 
@@ -182,3 +192,16 @@ Un courriel `… échec` arrive chez l'astreinte pour chaque règle en échec (`
 - Mise à jour des scripts : recopier les fichiers de `main` (étape 3) ; aucune donnée à migrer.
 - Restauration après perte du site : les jeux reviennent de `/srv/aziz-offsite/<cellId>/` vers les seaux recréés (A 5.12, étape 4) ; voir la fiche d'exercice de restauration.
 - Retrait de la machine : révoquer la clé `offsite-ro`, retirer l'adresse de `BACKUP_OFFSITE_CIDR`, effacer le volume (`cryptsetup erase /dev/sdb`) au plus tôt 36 jours après la dernière copie utile.
+
+## Vérification
+
+- `ls /srv/aziz-offsite/<cellId>/state/` montre `pg.last-ok.json`, `anchors.last-ok.json`, `files.last-ok.json`, chacun à `"exitCode":0` (section 8).
+- `systemctl list-timers 'aziz-offsite-*'` liste les trois minuteries actives (section 9).
+- `state/health.json` porte `ok` à vrai pour chaque règle ; l'essai d'alerte de la section 10 a fait arriver un courriel `… échec` chez l'astreinte.
+- Depuis une autre adresse que la machine, `curl -sI https://backup.<CELL_HOST>/` rend `404` (section 4).
+
+## Retour arrière
+
+- Installation abandonnée : `systemctl disable --now aziz-offsite-pull.timer aziz-offsite-prune.timer aziz-offsite-health.timer` ; révoquer la clé `offsite-ro` (`garage key delete … --yes`) ; retirer l'adresse de `BACKUP_OFFSITE_CIDR` (demande de fusion, déploiement) ; effacer le volume (`cryptsetup erase /dev/sdb`).
+- Mise à jour des scripts ratée : recopier les fichiers de la version précédente de `main` (section 3) ; les copies sous `/srv/aziz-offsite/` ne changent pas.
+- Machine retirée en service : dernier point de la section 11 (délai de 36 jours avant l'effacement).
