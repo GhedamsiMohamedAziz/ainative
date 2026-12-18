@@ -4,7 +4,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = Record<string, any>;
 
 export type Options = {

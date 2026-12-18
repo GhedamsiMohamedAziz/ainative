@@ -13,6 +13,8 @@ const securityHeaders = [
 ];
 
 const config: NextConfig = {
+  // piggy: pas d'optimisation d'images (sharp exclu, libvips LGPL-3.0 hors A.8) ; voie de montée : licence ajoutée au tableau 4.2 puis sharp réactivé
+  images: { unoptimized: true },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

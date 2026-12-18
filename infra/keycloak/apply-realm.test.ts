@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { applyRealm, type Options } from './apply-realm.js';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = Record<string, any>;
 
 const SECRETS = { adminPassword: 'adm-Zq81xLw', portalSecret: 'por-Hk27vNs', apiSecret: 'api-Pm55rTc' };
