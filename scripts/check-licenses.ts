@@ -35,7 +35,28 @@ export function checkImages(compose: string, allowlist: Pick<Allowlist, 'images'
   return { ok: offenders.length === 0, offenders };
 }
 
+// SA-28 : aucun script d'installation ; `engine-strict` pour la version de Node.
+const NPMRC_REQUIRED = { 'ignore-scripts': 'true', 'engine-strict': 'true' };
+
+export function checkNpmrc(text: string): { ok: boolean; missing: string[] } {
+  const values = new Map<string, string>();
+  for (const line of text.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || t.startsWith('#') || t.startsWith(';') || !t.includes('=')) continue;
+    const i = t.indexOf('=');
+    values.set(t.slice(0, i).trim(), t.slice(i + 1).trim());   // la dernière valeur l'emporte, comme pour npm
+  }
+  const missing = Object.entries(NPMRC_REQUIRED).filter(([k, v]) => values.get(k) !== v).map(([k, v]) => `${k}=${v}`);
+  return { ok: missing.length === 0, missing };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
+  const npmrcPath = new URL('../.npmrc', import.meta.url);
+  const npmrc = checkNpmrc(existsSync(npmrcPath) ? readFileSync(npmrcPath, 'utf8') : '');
+  if (!npmrc.ok) {
+    for (const m of npmrc.missing) console.error(`.npmrc: ${m} manquant`);
+    process.exit(1);
+  }
   const allowlist = JSON.parse(readFileSync(new URL('licenses-allowlist.json', import.meta.url), 'utf8')) as Allowlist;
   const report = JSON.parse(execFileSync('pnpm', ['licenses', 'list', '--json', '-r'], { encoding: 'utf8' })) as
     Record<string, { name: string; versions: string[]; license: string }[]>;
