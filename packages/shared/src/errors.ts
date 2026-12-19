@@ -56,6 +56,12 @@ export const ERRORS: Readonly<Record<ErrorCode, { status: number; retryable: boo
   'task.expired': { status: 410, retryable: false },
   'upstream.unavailable': { status: 502, retryable: true },
   'internal': { status: 500, retryable: true },
+  // Ajout P6 (P6/B 0.2).
+  'connector.auth_failed': { status: 422, retryable: false },
+  'brick.not_enabled': { status: 409, retryable: false },
+  'signup.code_invalid': { status: 422, retryable: false },
+  'retention.held': { status: 409, retryable: false },
+  'einvoice.rejected': { status: 422, retryable: false },
 };
 
 type ErrorFields = Omit<ApiError, 'code' | 'messageKey' | 'retryable'>;
