@@ -21,9 +21,10 @@ function requireTarget(env: Env): Target {
   return t;
 }
 
-type Run = { code: number; stdout: string; stderr: string };
+export type Run = { code: number; stdout: string; stderr: string };
 
-function kubectl(args: string[], input = ''): Promise<Run> {
+/** `kubectl` du PATH sur la grappe de KUBECONFIG : code de sortie et sorties rendus, jamais écrits dans un journal. */
+export function kube(args: string[], input = ''): Promise<Run> {
   return new Promise((resolve, reject) => {
     const child = execFile('kubectl', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err?.code === 'ENOENT') return reject(new Error('kubectl introuvable dans le PATH'));
@@ -34,8 +35,9 @@ function kubectl(args: string[], input = ''): Promise<Run> {
   });
 }
 
-async function kubectlOk(args: string[], input = ''): Promise<string> {
-  const r = await kubectl(args, input);
+/** Comme `kube`, mais lève sur un code non nul (première ligne de la sortie d'erreur, 300 caractères au plus). */
+export async function kubeOk(args: string[], input = ''): Promise<string> {
+  const r = await kube(args, input);
   if (r.code !== 0) throw new Error(`kubectl ${args[0]} a échoué : ${(r.stderr.trim().split('\n')[0] ?? '').slice(0, 300)}`);
   return r.stdout;
 }
@@ -68,7 +70,7 @@ export type Probe = {
 // étiquette de sonde exclue des sélecteurs de Service par P5-T030 si un test en souffre.
 export async function probePod(ns: string, name: string, env: Env = process.env): Promise<Probe> {
   requireTarget(env);
-  const pods = JSON.parse(await kubectlOk(['get', 'pods', '-n', ns, '-l', `app.kubernetes.io/name=${name}`, '-o', 'json'])) as
+  const pods = JSON.parse(await kubeOk(['get', 'pods', '-n', ns, '-l', `app.kubernetes.io/name=${name}`, '-o', 'json'])) as
     { items: { metadata: { labels?: Record<string, string> }; spec: { serviceAccountName?: string; automountServiceAccountToken?: boolean } }[] };
   const source = pods.items[0];
   if (!source) throw new Error(`aucun pod ${name} dans ${ns}`);
@@ -89,11 +91,11 @@ export async function probePod(ns: string, name: string, env: Env = process.env)
       }],
     },
   };
-  await kubectlOk(['apply', '-f', '-'], JSON.stringify(manifest));
-  const exec = (command: string[]) => kubectl(['exec', '-n', ns, pod, '--', ...command]);
-  const remove = async () => void await kubectl(['delete', 'pod', '-n', ns, pod, '--wait=false', '--ignore-not-found']);
+  await kubeOk(['apply', '-f', '-'], JSON.stringify(manifest));
+  const exec = (command: string[]) => kube(['exec', '-n', ns, pod, '--', ...command]);
+  const remove = async () => void await kube(['delete', 'pod', '-n', ns, pod, '--wait=false', '--ignore-not-found']);
   try {
-    await kubectlOk(['wait', '--for=condition=Ready', `pod/${pod}`, '-n', ns, '--timeout=90s']);
+    await kubeOk(['wait', '--for=condition=Ready', `pod/${pod}`, '-n', ns, '--timeout=90s']);
   } catch (err) {
     await remove();
     throw err;
