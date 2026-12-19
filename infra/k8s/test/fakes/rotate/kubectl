@@ -1,0 +1,28 @@
+#!/bin/sh
+# Faux kubectl des scripts de renouvellement (P5-T042). Journalise ses arguments dans $FAKE_KUBECTL_LOG ; tout le
+# reste vit dans $FAKE_KUBECTL_DIR : « <nom>.json » rendu par « get secret <nom> », « replaced.json » (entrée de
+# replace), « exec.sql » (entrée de exec), « created.json » (entrée de create), « render.yaml » (rendu de kustomize).
+# FAKE_KUBECTL_WORKLOADS : charges présentes (« deployment/<nom> », séparées par des espaces).
+d=$FAKE_KUBECTL_DIR
+[ -n "$FAKE_KUBECTL_LOG" ] && printf '%s\n' "$*" >> "$FAKE_KUBECTL_LOG"
+case "$1 $2" in
+  'get namespace') printf 'c1' ;;
+  'get secret')
+    if [ -f "$d/$3.json" ]; then cat "$d/$3.json"
+    else echo "Error from server (NotFound): secrets \"$3\" not found" >&2; exit 1; fi ;;
+  'get deployments,statefulsets') for w in $FAKE_KUBECTL_WORKLOADS; do printf '%s\n' "$w"; done ;;
+  'get pods') echo 'pod/aziz-postgres-1' ;;
+  'replace -o')
+    input=$(cat); printf '%s' "$input" > "$d/replaced.json"
+    printf '%s\n' "$input" >&2 # un vrai kubectl peut citer l'entrée dans ses erreurs
+    printf '%s' "$input" | grep -o '"name":"aziz-[a-z-]*"' | head -1 | sed 's/"name":"\(.*\)"/secret\/\1/' ;;
+  'exec -i') cat > "$d/exec.sql"; echo 'ALTER ROLE' ;;
+  'rollout restart') echo 'restarted' ;;
+  'rollout status') echo 'successfully rolled out' ;;
+  'annotate cluster.postgresql.cnpg.io/aziz-postgres') echo 'annotated' ;;
+  kustomize*) cat "$d/render.yaml" ;;
+  'delete job') echo "job.batch \"$3\" deleted" ;;
+  'create -o') cat > "$d/created.json"; echo 'job.batch/aziz-objectstore-buckets' ;;
+  'wait --for=condition=complete') echo 'condition met' ;;
+  *) echo "faux kubectl : commande non enregistrée : $*" >&2; exit 1 ;;
+esac

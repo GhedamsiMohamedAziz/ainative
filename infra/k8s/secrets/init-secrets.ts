@@ -23,11 +23,11 @@ type Files = Record<string, string>;
 export type InitSecretsData = { created: string[]; existing: string[] };
 export type Io = { out: (s: string) => void; stdin: () => Promise<string>; cellsDir?: string; now?: Date };
 
-const ESCROW_MARK = 'aziz.io/escrow-printed'; // annotation de aziz-api-master-key : key_id dont le lot a été imprimé
+export const ESCROW_MARK = 'aziz.io/escrow-printed'; // annotation de aziz-api-master-key : key_id dont le lot a été imprimé
 const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-const alnum = (n: number) => Array.from({ length: n }, () => ALNUM[randomInt(ALNUM.length)]).join('');
-const hex = (bytes: number) => randomBytes(bytes).toString('hex');
-const b64 = (bytes: number) => randomBytes(bytes).toString('base64');
+export const alnum = (n: number) => Array.from({ length: n }, () => ALNUM[randomInt(ALNUM.length)]).join('');
+export const hex = (bytes: number) => randomBytes(bytes).toString('hex');
+export const b64 = (bytes: number) => randomBytes(bytes).toString('base64');
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const pg = (user: string, pw: string, host: string, db: string) => `postgres://${user}:${pw}@${host}:5432/${db}?sslmode=require`;
 
