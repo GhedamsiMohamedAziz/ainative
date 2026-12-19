@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "allowImportingTsExtensions": true, "allowJs": true },
-  "include": ["k8s/**/*.ts", "backup/**/*.ts", "../tests/load/**/*.ts"]
+  "include": ["k8s/**/*.ts", "backup/**/*.ts", "../tests/load/**/*.ts", "../docs/adr/bricks/*.ts"]
 }
