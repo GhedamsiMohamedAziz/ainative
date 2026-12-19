@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Portail fournisseur — Connexion</title></head>
+<body>
+<main>
+  <h1>Connexion au portail fournisseur</h1>
+  <form method="post" action="/connexion">
+    <label for="identifiant">Identifiant</label>
+    <input id="identifiant" name="identifiant" type="text" autocomplete="username">
+    <label for="mot_de_passe">Mot de passe</label>
+    <input id="mot_de_passe" name="mot_de_passe" type="password" autocomplete="current-password">
+    <label for="code">Code à usage unique</label>
+    <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code">
+    <button type="submit">Se connecter</button>
+  </form>
+</main>
+</body>
+</html>
