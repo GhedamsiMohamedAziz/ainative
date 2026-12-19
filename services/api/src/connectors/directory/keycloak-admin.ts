@@ -4,7 +4,7 @@
 // docs/adr/bricks/keycloak-r48.md (Q5). Adresse interne de Keycloak : `fetch` natif, hors proxy de sortie.
 // Rien n'est journalisé ici : ni secret, ni jeton, ni message du serveur LDAP.
 import { readFile } from 'node:fs/promises';
-import { AzizError, ERRORS, type ErrorCode, type TenantId } from '@aziz/shared';
+import { AzizError, type ErrorCode, type TenantId } from '@aziz/shared';
 
 export interface KcOptions {
   baseUrl: string; // adresse interne de Keycloak, sans `/admin`
@@ -23,11 +23,6 @@ const STORAGE = 'org.keycloak.storage.UserStorageProvider';
 const MASKED = '**********'; // ComponentRepresentation.SECRET_VALUE
 // Codes de `LDAPServerCapabilitiesManager.getErrorCode` qui disent l'annuaire injoignable ; tout autre refus = liaison refusée.
 const UNREACHABLE = new Set(['CommunicationError', 'ServiceUnavailable', 'ConnectionFailed', 'UnknownHost', 'NoRouteToHost', 'SocketReset']);
-
-// piggy: code absent de la liste fermée de P1 ; voie de montée : `new AzizError(code)` seule quand P1 aura ajouté `connector.auth_failed` (B-0.2)
-function fail(code: ErrorCode): Error {
-  return Object.hasOwn(ERRORS, code) ? new AzizError(code) : Object.assign(new Error(code), { name: 'AzizError', code });
-}
 
 /** Nom du composant d'une organisation : `ldap-t_<32 hexa>`. */
 export function componentName(tenantId: TenantId): string {
@@ -146,7 +141,7 @@ export async function kcTestLdap(tenantId: TenantId, o: KcOptions): Promise<void
   const c = await findByName(o, token, name);
   if (!c) throw new AzizError('not_found');
   const err = await bindError(o, token, c);
-  if (err) throw fail(err);
+  if (err) throw new AzizError(err);
 }
 
 /**
