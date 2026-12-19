@@ -1,0 +1,76 @@
+# B.4.2, zone ops : aziz-prometheus (F24, F25) et aziz-alertmanager (F24, F25, F33). `aziz.io/cell: cell` des pairs de
+# zone app est remplacé par CELL_ID par la surcouche cells/<cellId>/cluster. Sortie de Prometheus vers l'API
+# Kubernetes (6443) : ipBlock des nœuds serveurs posé par un correctif de la surcouche (B.4.2, forme à confirmer).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-prometheus
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-prometheus
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-grafana } }
+      ports: [{ port: 9090 }]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { aziz.io/zone: app, aziz.io/cell: cell } }
+          podSelector: { matchLabels: { cnpg.io/cluster: aziz-postgres } }
+      ports: [{ port: 9187 }]
+    - to:
+        - namespaceSelector: { matchLabels: { aziz.io/zone: app, aziz.io/cell: cell } }
+          podSelector: { matchLabels: { cnpg.io/poolerName: aziz-pgbouncer } }
+      ports: [{ port: 9127 }]
+    - to:
+        - namespaceSelector: { matchLabels: { aziz.io/zone: app, aziz.io/cell: cell } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: aziz-keycloak } }
+      ports: [{ port: 9000 }]
+    - to:
+        - namespaceSelector: { matchLabels: { aziz.io/zone: app, aziz.io/cell: cell } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: aziz-objectstore } }
+      ports: [{ port: 3903 }]
+    - to:
+        - namespaceSelector: { matchLabels: { aziz.io/zone: app, aziz.io/cell: cell } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: aziz-egress } }
+      ports: [{ port: metrics }]
+    - to:
+        - namespaceSelector: { matchLabels: { aziz.io/zone: edge } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: aziz-ingress-controller } }
+      ports: [{ port: metrics }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-node-exporter } }
+      ports: [{ port: 9100 }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-kube-state-metrics } }
+      ports: [{ port: 8080 }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-alertmanager } }
+      ports: [{ port: 9093 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-alertmanager
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-alertmanager
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-prometheus } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-loki } }
+      ports: [{ port: 9093 }]
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-alertmanager } }
+      ports: [{ port: 9094 }]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-alertmanager } }
+      ports: [{ port: 9094 }]
+    - to:
+        - namespaceSelector: { matchLabels: { aziz.io/zone: app, aziz.io/cell: cell } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: aziz-egress-smtp } }
+      ports: [{ port: 2525 }]

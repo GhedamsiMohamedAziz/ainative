@@ -1,0 +1,25 @@
+# B.4.2 : aziz-backup-export → aziz-postgres (primaire) 5432 et aziz-objectstore 3900 (F22) ; aucune entrée.
+# F31 (API Kubernetes, 6443) : ipBlock des nœuds serveurs posé par un correctif de la surcouche de la cellule (B.4.2,
+# pair « API Kubernetes » : adresses absentes de cell.env, forme à confirmer à l'installation).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-backup-export
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-backup-export
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: aziz-postgres
+      ports:
+        - port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-objectstore
+      ports:
+        - port: 3900

@@ -1,0 +1,33 @@
+# Alertmanager (A 5.14, B.8.3) : un seul destinataire, ALERT_EMAIL, par aziz-egress-smtp:25 de la cellule (F25).
+# CELL_ID, SMTP_FROM et ALERT_EMAIL sont recopiés de cell.env par la surcouche : chaque valeur est entre deux « \ » de
+# fin de ligne (seuls de ce fichier), dans cet ordre.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aziz-alertmanager-config
+data:
+  alertmanager.yml: |
+    global:
+      smtp_smarthost: "aziz-egress-smtp.aziz-\
+              cell\
+              .svc:25"
+      smtp_from: "\
+              smtp-from\
+              "
+      # Relais interne de la cellule, sans authentification ; il chiffre vers le prestataire (B.4.5).
+      smtp_require_tls: false
+    route:
+      receiver: astreinte
+      group_by: [alertname, cell, component]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 24h
+      routes:
+        - matchers: ['severity = page']
+          receiver: astreinte
+          repeat_interval: 4h
+    receivers:
+      - name: astreinte
+        email_configs: [{ send_resolved: true, to: "\
+              alert-email\
+              " }]
