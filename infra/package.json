@@ -7,7 +7,7 @@
     "render": "tsx k8s/lib/kubectl.ts render",
     "typecheck": "tsc --noEmit",
     "lint": "eslint --no-error-on-unmatched-pattern k8s backup",
-    "test": "node --import tsx --test \"k8s/*.test.ts\" \"k8s/test/*.test.ts\" \"k8s/!(test)/**/*.test.ts\" \"k8s/test/!(cluster)/**/*.test.ts\" \"backup/**/*.test.ts\"",
+    "test": "node --import tsx --test \"k8s/*.test.ts\" \"k8s/test/*.test.ts\" \"k8s/!(test)/**/*.test.ts\" \"k8s/test/!(cluster)/**/*.test.ts\" \"backup/**/*.test.ts\" \"../tests/load/*.test.ts\"",
     "test:cluster": "node --import tsx --test \"k8s/test/cluster/*.test.ts\""
   },
   "dependencies": {
