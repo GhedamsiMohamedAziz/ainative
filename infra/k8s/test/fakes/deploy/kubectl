@@ -1,0 +1,35 @@
+#!/bin/sh
+# Faux kubectl de deploy.ts (P5-T047). Journalise ses arguments dans $FAKE_KUBECTL_LOG ; tout le reste vit dans
+# $FAKE_KUBECTL_DIR : « render-<surcouche>.yaml » (rendu de kustomize), « namespace.json » (get namespace -o json),
+# « apply-<n>-<mode>.json » et « create-<n>.json » (entrées reçues, numérotées dans l'ordre).
+# Réglages : FAKE_MIGRATE_FAIL=1 (la tâche aziz-api-migrate-* n'aboutit pas), FAKE_ROLLOUT_FAIL_ONCE=1 (la première
+# attente de déploiement dépasse son délai, les suivantes réussissent).
+d=$FAKE_KUBECTL_DIR
+[ -n "$FAKE_KUBECTL_LOG" ] && printf '%s\n' "$*" >> "$FAKE_KUBECTL_LOG"
+n=$(find "$d" -name 'apply-*' -o -name 'create-*' | wc -l)
+case "$1" in
+  kustomize)
+    f="$d/render-$(basename "$2").yaml"
+    if [ -f "$f" ]; then cat "$f"; else echo "error: unable to find one of kustomization.yaml in $2" >&2; exit 1; fi ;;
+  get)
+    case "$*" in
+      *labels*) printf 'c1' ;;
+      *) if [ -f "$d/namespace.json" ]; then cat "$d/namespace.json"; else printf '{"metadata":{"name":"aziz-c1"}}'; fi ;;
+    esac ;;
+  apply)
+    mode=$(printf '%s' "$2" | sed 's/--dry-run=//')
+    cat > "$d/apply-$n-$mode.json"; echo 'list/applied' ;;
+  create) cat > "$d/create-$n.json"; echo 'job.batch/created' ;;
+  delete|annotate) echo 'ok' ;;
+  wait)
+    case "$*" in
+      *job/aziz-api-migrate-*) if [ "$FAKE_MIGRATE_FAIL" = 1 ]; then echo 'error: timed out waiting for the condition on jobs/x' >&2; exit 1; fi ;;
+    esac
+    echo 'condition met' ;;
+  rollout)
+    if [ "$FAKE_ROLLOUT_FAIL_ONCE" = 1 ] && [ ! -f "$d/rollout-failed" ]; then
+      : > "$d/rollout-failed"; echo 'error: timed out waiting for the condition' >&2; exit 1
+    fi
+    echo 'successfully rolled out' ;;
+  *) echo "faux kubectl : commande non enregistrée : $*" >&2; exit 1 ;;
+esac
