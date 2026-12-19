@@ -1,0 +1,15 @@
+# A 5.5 : 9090, appelé par Grafana ; l'exploitant par `kubectl port-forward`, jamais par l'entrée.
+apiVersion: v1
+kind: Service
+metadata:
+  name: aziz-prometheus
+  labels:
+    app.kubernetes.io/name: aziz-prometheus
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aziz-prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: http

@@ -1,0 +1,61 @@
+# B.5.3, B.7 : création des seaux de la cellule et import des quatre paires de clés tirées par init-secrets.ts.
+# Lancée à l'installation et rejouée à l'ajout d'un seau ou au renouvellement d'une clé (rotate-secret.ts la
+# recrée sous ce nom). Image `ops` (Node), remplacée par deploy.ts. Seuls secrets montés : le jeton
+# d'administration et les quatre clés d'écrivain, en fichiers ; la tâche n'écrit aucun Secret.
+# Les arguments portent `CELL` ; la surcouche de la cellule le remplace par CELL_ID (replacements).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: aziz-objectstore-buckets
+  labels:
+    app.kubernetes.io/name: aziz-objectstore-buckets
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-objectstore-buckets
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: buckets
+          image: REGISTRY/ops@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          command: ["node", "/etc/aziz/buckets/buckets.mjs"]
+          args: [aziz-CELL-files, aziz-CELL-pg, aziz-CELL-anchors, aziz-CELL-logs]
+          env:
+            # Égal aux répliques de statefulset.yaml et à la taille de son volume `data` (A 5.10).
+            - { name: OBJECTSTORE_REPLICAS, value: "3" }
+            - { name: OBJECTSTORE_CAPACITY_GI, value: "200" }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: program, mountPath: /etc/aziz/buckets, readOnly: true }
+            - { name: admin, mountPath: /var/run/secrets/aziz/aziz-objectstore-admin, readOnly: true }
+            - { name: files, mountPath: /var/run/secrets/aziz/aziz-objectstore-files, readOnly: true }
+            - { name: pg, mountPath: /var/run/secrets/aziz/aziz-objectstore-pg, readOnly: true }
+            - { name: anchors, mountPath: /var/run/secrets/aziz/aziz-objectstore-anchors, readOnly: true }
+            - { name: logs, mountPath: /var/run/secrets/aziz/aziz-objectstore-logs, readOnly: true }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 256Mi } }
+        - { name: program, configMap: { name: aziz-objectstore-buckets } }
+        - { name: admin, secret: { secretName: aziz-objectstore-admin, defaultMode: 0440 } }
+        - { name: files, secret: { secretName: aziz-objectstore-files, defaultMode: 0440 } }
+        - { name: pg, secret: { secretName: aziz-objectstore-pg, defaultMode: 0440 } }
+        - { name: anchors, secret: { secretName: aziz-objectstore-anchors, defaultMode: 0440 } }
+        - { name: logs, secret: { secretName: aziz-objectstore-logs, defaultMode: 0440 } }

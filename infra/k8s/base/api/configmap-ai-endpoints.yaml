@@ -1,0 +1,12 @@
+# Liste des points d'accès de modèle tenue par l'exploitant (B.1.6, addendum 8 ; format de P2, section 7.5 :
+# `[{ "id", "kind", "baseUrl", "models" }]`). Chaque hôte figure dans EGRESS_ALLOWED_DOMAINS ou vaut
+# EGRESS_MODEL_ADDRESS (network-policy.test.ts, « politiques: adresses de modèle »).
+# piggy: liste vide dans la base, juste pour une cellule sans modèle (e1 : EGRESS_MODEL_ADDRESS vide) ; voie de montée :
+# la surcouche d'une cellule qui a un modèle remplace endpoints.json par un correctif (new-cell.ts, P5-T046), avec
+# `{ "id": "local-1", "kind": "local", "baseUrl": "http://<EGRESS_MODEL_ADDRESS>/v1", "models": [...] }`.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aziz-api-ai-endpoints
+data:
+  endpoints.json: "[]"

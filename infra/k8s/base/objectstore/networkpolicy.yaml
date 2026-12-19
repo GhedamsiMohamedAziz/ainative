@@ -1,0 +1,58 @@
+# B.4.2 : aziz-objectstore (F05, F14, F17, F19, F22, F23, F24, F30) et la tâche aziz-objectstore-buckets (F30).
+# F32 (aziz-opencloud-meta-archive) n'est ajouté qu'au cas (b) d'OpenCloud, par P5-T039.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-objectstore
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-objectstore
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-opencloud } }
+        # Étiquette posée par CloudNativePG sur ses pods (alias de B.3.1, flows.ts ALIASES).
+        - podSelector: { matchLabels: { cnpg.io/cluster: aziz-postgres } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-backup-export } }
+        - namespaceSelector: { matchLabels: { aziz.io/zone: ops } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: aziz-loki } }
+        - namespaceSelector: { matchLabels: { aziz.io/zone: edge } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: aziz-ingress-controller } }
+      ports:
+        - port: s3
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-objectstore-buckets } }
+      ports:
+        - port: s3
+        - port: admin
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-objectstore } }
+      ports:
+        - port: rpc
+    - from:
+        - namespaceSelector: { matchLabels: { aziz.io/zone: ops } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: aziz-prometheus } }
+      ports:
+        - port: admin
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-objectstore } }
+      ports:
+        - port: rpc
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-objectstore-buckets
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-objectstore-buckets
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-objectstore } }
+      ports:
+        - port: s3
+        - port: admin

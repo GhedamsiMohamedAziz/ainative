@@ -1,0 +1,25 @@
+# Nœuds (B.8.3, D 8.3) : kube-state-metrics et node-exporter (P5-T045).
+groups:
+  - name: aziz-nodes
+    rules:
+      - alert: NodeNotReady
+        expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+        for: 2m
+        labels: { severity: page, component: node }
+        annotations:
+          summary: 'NodeNotReady : cellule {{ $externalLabels.cell }}, nœud {{ $labels.node }} non prêt.'
+          runbook: docs/ops/incidents/node-lost.md
+      - alert: NodeDiskHigh
+        expr: 1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"} > 0.85
+        for: 10m
+        labels: { severity: ticket, component: node }
+        annotations:
+          summary: 'NodeDiskHigh : cellule {{ $externalLabels.cell }}, nœud {{ $labels.instance }}, {{ $labels.mountpoint }} rempli à {{ $value | humanizePercentage }}.'
+          runbook: docs/ops/incidents/database-full.md
+      - alert: NodeMemoryHigh
+        expr: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes > 0.85
+        for: 10m
+        labels: { severity: ticket, component: node }
+        annotations:
+          summary: 'NodeMemoryHigh : cellule {{ $externalLabels.cell }}, nœud {{ $labels.instance }}, mémoire utilisée à {{ $value | humanizePercentage }}.'
+          runbook: docs/ops/incidents/node-lost.md

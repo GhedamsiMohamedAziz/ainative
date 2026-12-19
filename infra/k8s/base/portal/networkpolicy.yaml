@@ -1,0 +1,33 @@
+# Politique de `aziz-portal` (B.4.2 ; F02, F06) : entrée depuis l'entrée ; sorties vers `api web` et Keycloak (8080).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-portal
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-portal
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              aziz.io/zone: edge
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-ingress-controller
+      ports:
+        - port: http
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-api-web
+      ports:
+        - port: http
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-keycloak
+      ports:
+        - port: 8080

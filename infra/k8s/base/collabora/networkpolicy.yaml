@@ -1,0 +1,22 @@
+# B.4.2 : aziz-collabora (F04, F15) ; sortie vers l'entrée seule, plus le DNS (aziz-common-dns). s21.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-collabora
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-collabora
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { aziz.io/zone: edge } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: aziz-ingress-controller } }
+      ports:
+        - port: http
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { aziz.io/zone: edge } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: aziz-ingress-controller } }
+      ports:
+        - port: https

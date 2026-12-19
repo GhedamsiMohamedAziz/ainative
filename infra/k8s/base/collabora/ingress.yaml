@@ -1,0 +1,28 @@
+# A 5.6 : office.{cellHost} → aziz-collabora:9980, hachage cohérent du paramètre WOPISrc (corps de formulaire
+# compris), tunnel de 3 600 s. Forme des annotations à confirmer par l'essai S1, critère 4. Hôte remplacé par
+# OFFICE_HOST (surcouche office). Certificat : celui par défaut du contrôleur (aziz-ingress-tls, P5-T040).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aziz-collabora
+  labels:
+    app.kubernetes.io/name: aziz-collabora
+  annotations:
+    haproxy.org/timeout-tunnel: "3600s"
+    haproxy.org/backend-config-snippet: |
+      balance url_param WOPISrc check_post
+      hash-type consistent
+spec:
+  ingressClassName: haproxy
+  tls:
+    - hosts: [office.cell.invalid]
+  rules:
+    - host: office.cell.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aziz-collabora
+                port: { name: http }

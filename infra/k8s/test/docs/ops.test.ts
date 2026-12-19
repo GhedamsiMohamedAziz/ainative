@@ -50,3 +50,35 @@ test('démonstration: Compose de P1', (t) => {
   const r = spawnSync('docker', ['compose', '-f', compose, 'config', '--quiet'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 });
+
+// P5-T076 : procédure `api-allowed` (D 3.8) et registre des transferts autorisés (politique-transfert.md).
+test('transfert: fiche', () => {
+  const fiche = read('docs/ops/ai-transfer.md');
+  for (const s of ['transferAuthorizationRef', 'EGRESS_ALLOWED_DOMAINS', 'aziz-api-ai-endpoints', 'allow_domain', 'deny_domain', 'ai_policy.changed']) {
+    assert.ok(fiche.includes(s), `ai-transfer.md : ${s} absent`);
+  }
+});
+
+test('transfert: registre', () => {
+  const lines = read('docs/legal/politique-transfert.md').split('\n');
+  const at = lines.indexOf('## Transferts autorisés');
+  assert.ok(at >= 0, 'politique-transfert.md : section « ## Transferts autorisés » absente');
+  const end = lines.findIndex((l, i) => i > at && l.startsWith('## '));
+  const header = lines.slice(at + 1, end < 0 ? undefined : end).find((l) => l.startsWith('|'));
+  assert.ok(header, 'registre : tableau absent');
+  const cols = header.split('|').slice(1, -1).map((c) => c.trim().replace(/`/g, ''));
+  assert.deepEqual(cols, ['date', 'tenantId', 'domaine', 'transferAuthorizationRef', 'date de retrait']);
+  assert.ok(!cols.some((c) => /nom|organisation/i.test(c)), 'registre : colonne de nom d\'organisation');
+});
+
+test('transfert: aucun joker', () => {
+  const fiche = read('docs/ops/ai-transfer.md');
+  const blocks = [...fiche.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1] ?? '');
+  assert.ok(blocks.length > 0, 'ai-transfer.md : aucun bloc');
+  for (const b of blocks) {
+    for (const m of b.matchAll(/EGRESS_ALLOWED_DOMAINS=(\S*)/g)) {
+      assert.ok(!(m[1] ?? '').split(',').some((d) => d.startsWith('*')), `joker : ${m[0]}`);
+    }
+    assert.doesNotMatch(b, /(^|[\s,="'])\*\.[a-z]/m, 'domaine commençant par *');
+  }
+});

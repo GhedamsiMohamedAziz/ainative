@@ -1,0 +1,152 @@
+# Politiques des quatre charges de l'image `api` (B.4.2 ; flux F02, F06 à F11). Pairs `aziz-postgres` et
+# `aziz-pgbouncer` choisis par les étiquettes de l'opérateur (repli de B.3.1) ; port de Keycloak en numéro (8080),
+# lisible sans le composant `keycloak`. Une règle par pair.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-api-web
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-api-web
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              aziz.io/zone: edge
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-ingress-controller
+      ports:
+        - port: http
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-portal
+      ports:
+        - port: http
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/poolerName: aziz-pgbouncer
+      ports:
+        - port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: aziz-postgres
+      ports:
+        - port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-keycloak
+      ports:
+        - port: 8080
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-opencloud
+      ports:
+        - port: http
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-egress
+      ports:
+        - port: 3128
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-api-worker
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-api-worker
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/poolerName: aziz-pgbouncer
+      ports:
+        - port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: aziz-postgres
+      ports:
+        - port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-keycloak
+      ports:
+        - port: 8080
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-opencloud
+      ports:
+        - port: http
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-egress
+      ports:
+        - port: 3128
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-egress-smtp
+      ports:
+        - port: 2525
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-api-parser
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-api-parser
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/poolerName: aziz-pgbouncer
+      ports:
+        - port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-opencloud
+      ports:
+        - port: http
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-tika
+      ports:
+        - port: 9998
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-api-migrate
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-api-migrate
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: aziz-postgres
+      ports:
+        - port: 5432

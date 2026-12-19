@@ -1,4 +1,12 @@
-# Composant `objectstore` : rempli par sa tâche (chapitre C).
+# Composant `objectstore` (P5-T034 ; A 5.10, B.5.3) : Garage à trois pods et trois copies, seaux et clés par
+# écrivain importés par la tâche `aziz-objectstore-buckets`. Une offre S3 externe le remplace en retirant ce
+# composant de la surcouche et en changeant OBJECTSTORE_ENDPOINT (A 5.10).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: []
+resources:
+  - configmap.yaml
+  - service.yaml
+  - statefulset.yaml
+  - pdb.yaml
+  - job-buckets.yaml
+  - networkpolicy.yaml

@@ -1,4 +1,7 @@
-# Composant `tika` : rempli par sa tâche (chapitre C).
+# Composant `tika` (P5-T037 ; A 5.4, A 5.5) : Apache Tika, joint par aziz-api-parser seul, aucune sortie (DNS compris).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: []
+resources:
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml

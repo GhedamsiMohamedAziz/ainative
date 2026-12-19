@@ -1,0 +1,89 @@
+# aziz-alertmanager (A 5.4, A 5.14) : deux répliques en grappe (9094, F25), envoi par aziz-egress-smtp.
+# piggy: silences et état de notification en emptyDir, perdus si les deux répliques redémarrent ensemble ; voie de
+# montée : volumeClaimTemplates de 1 Gi.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: aziz-alertmanager
+  labels:
+    app.kubernetes.io/name: aziz-alertmanager
+spec:
+  replicas: 2
+  serviceName: aziz-alertmanager-headless
+  podManagementPolicy: Parallel
+  updateStrategy: { type: RollingUpdate }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-alertmanager
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-alertmanager
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: aziz-alertmanager
+      containers:
+        - name: alertmanager
+          image: quay.io/prometheus/alertmanager@sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09
+          args:
+            - --config.file=/etc/alertmanager/alertmanager.yml
+            - --storage.path=/alertmanager
+            - --web.listen-address=:9093
+            - --cluster.listen-address=0.0.0.0:9094
+            - --cluster.peer=aziz-alertmanager-0.aziz-alertmanager-headless:9094
+            - --cluster.peer=aziz-alertmanager-1.aziz-alertmanager-headless:9094
+          ports:
+            - name: http
+              containerPort: 9093
+            - name: mesh
+              containerPort: 9094
+          readinessProbe:
+            httpGet: { path: /-/ready, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /-/healthy, port: http }
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: config, mountPath: /etc/alertmanager, readOnly: true }
+            - { name: data, mountPath: /alertmanager }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }
+        - name: data
+          emptyDir: { sizeLimit: 256Mi }
+        - name: config
+          configMap: { name: aziz-alertmanager-config }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aziz-alertmanager
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-alertmanager

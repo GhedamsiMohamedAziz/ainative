@@ -1,0 +1,15 @@
+# Service de `aziz-portal` (A 5.5) : 80 → `http` (3000) ; appelé par l'entrée seule.
+apiVersion: v1
+kind: Service
+metadata:
+  name: aziz-portal
+  labels:
+    app.kubernetes.io/name: aziz-portal
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aziz-portal
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

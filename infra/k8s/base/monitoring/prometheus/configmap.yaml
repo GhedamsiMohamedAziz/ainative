@@ -1,0 +1,72 @@
+# Configuration de Prometheus (A 5.14, D 8.1). Cibles découvertes par pod (F24) ; l'étiquette externe `cell` est
+# recopiée de cell.env par la surcouche (remplacement entre les deux « \ » de fin de ligne, seuls de ce fichier).
+# piggy: ConfigMap sans suffixe d'empreinte, un changement exige `kubectl rollout restart` ; voie de montée : générateur.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aziz-prometheus-config
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 30s
+      evaluation_interval: 30s
+      external_labels:
+        cell: "\
+              cell\
+              "
+    rule_files:
+      - /etc/prometheus/rules/*.yaml
+    alerting:
+      alertmanagers:
+        - kubernetes_sd_configs:
+            - role: pod
+              namespaces: { names: [aziz-monitoring] }
+          relabel_configs:
+            - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_number]
+              regex: aziz-alertmanager;9093
+              action: keep
+    scrape_configs:
+      # Une tâche par source de D 8.1 : charge choisie par son étiquette, port par son numéro ou son nom.
+      - job_name: aziz-postgres
+        kubernetes_sd_configs: [{ role: pod }]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_namespace]
+            regex: aziz-.*
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_label_cnpg_io_cluster, __meta_kubernetes_pod_container_port_number]
+            regex: aziz-postgres;9187
+            action: keep
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+      - job_name: aziz-pgbouncer
+        kubernetes_sd_configs: [{ role: pod }]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_namespace]
+            regex: aziz-.*
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_label_cnpg_io_poolerName, __meta_kubernetes_pod_container_port_number]
+            regex: aziz-pgbouncer;9127
+            action: keep
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+      - job_name: aziz-workloads
+        kubernetes_sd_configs: [{ role: pod }]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_namespace]
+            regex: aziz-.*
+            action: keep
+          # Keycloak 9000, stockage objet 3903, node-exporter 9100, kube-state-metrics 8080, Alertmanager 9093 ;
+          # entrée et proxy de sortie : port nommé `metrics`.
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_number, __meta_kubernetes_pod_container_port_name]
+            regex: aziz-keycloak;9000;.*|aziz-objectstore;3903;.*|aziz-node-exporter;9100;.*|aziz-kube-state-metrics;8080;.*|aziz-alertmanager;9093;.*|aziz-ingress-controller;.*;metrics|aziz-egress;.*;metrics
+            action: keep
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+            target_label: workload

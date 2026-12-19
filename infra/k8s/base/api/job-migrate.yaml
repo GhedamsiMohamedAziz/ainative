@@ -1,0 +1,54 @@
+# `aziz-api-migrate` (A 5.4, B.3.2) : image `api`, commande `migrate`, rôle propriétaire en accès direct (F11).
+# deploy.ts la renomme `aziz-api-migrate-<sha court>` (une tâche par version) et l'applique avant tout le reste.
+# piggy: AZIZ_DB_OWNER_GLOBAL_URL_FILE (fichier `uri-global`) absent : init-secrets.ts ne l'écrit que si
+# IS_GLOBAL_MIGRATOR = true (B.1.5), alors que config.ts l'exige pour `migrate` (demande à P1 : l'exiger
+# seulement pour la cellule qui migre la base globale) ; voie de montée : correctif de la surcouche de cette cellule.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: aziz-api-migrate
+  labels:
+    app.kubernetes.io/name: aziz-api-migrate
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-api-migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          image: REGISTRY/api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          args: ["migrate"]
+          env:
+            - name: AZIZ_CELL_ID
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: CELL_ID } }
+            - name: AZIZ_CELL_HOST
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: CELL_HOST } }
+            - { name: AZIZ_LOG_LEVEL, value: info }
+            - { name: AZIZ_DB_OWNER_CELL_URL_FILE, value: /var/run/secrets/aziz/aziz-postgres-owner/uri }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: postgres-owner, mountPath: /var/run/secrets/aziz/aziz-postgres-owner, readOnly: true }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 256Mi } }
+        - name: postgres-owner
+          secret: { secretName: aziz-postgres-owner, defaultMode: 288, items: [{ key: uri, path: uri }] }

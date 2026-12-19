@@ -49,3 +49,9 @@ replacements:
     targets:
       - select: { kind: Ingress, name: aziz-ingress-backup }
         fieldPaths: ['spec.rules.*.host', 'spec.tls.*.hosts.*']
+  # base/objectstore/job-buckets.yaml : seaux aziz-CELL-<écrivain> (B.5.3).
+  - source: { kind: ConfigMap, name: aziz-cell, fieldPath: data.CELL_ID }
+    targets:
+      - select: { kind: Job, name: aziz-objectstore-buckets }
+        fieldPaths: ['spec.template.spec.containers.[name=buckets].args.*']
+        options: { delimiter: '-', index: 1 }

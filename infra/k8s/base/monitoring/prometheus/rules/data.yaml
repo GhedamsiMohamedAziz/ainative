@@ -1,0 +1,86 @@
+# Base de données, stockage objet, files, capacité (B.8.3, D 8.3). `aziz_*` : requêtes d'agrégat de l'exportateur de
+# PostgreSQL (B.8.2, P5-T033). CellNearlyFull : MAX_ACCOUNTS recopié de cell.env au rendu par la surcouche
+# cells/<cellId>/cluster (remplacement entre les deux « \ » de fin de ligne, seuls de ce fichier).
+groups:
+  - name: aziz-data
+    rules:
+      # D 8.3 écrit `count(… == 0) == 0`, qui ne rend rien quand aucune instance n'est primaire : même condition,
+      # écrite pour se déclencher (aucune instance hors récupération) ou sans mesure.
+      - alert: PostgresPrimaryDown
+        expr: |
+          max(1 - cnpg_pg_replication_in_recovery{namespace=~"aziz-.*"}) < 1
+          or absent(cnpg_pg_replication_in_recovery{namespace=~"aziz-.*"})
+        for: 1m
+        labels: { severity: page, component: postgres }
+        annotations:
+          summary: 'PostgresPrimaryDown : cellule {{ $externalLabels.cell }}, aziz-postgres sans primaire (valeur {{ $value }}).'
+          runbook: docs/ops/incidents/postgres.md
+      - alert: PostgresReplicaLag
+        expr: max(cnpg_pg_replication_lag{namespace=~"aziz-.*"}) > 30
+        for: 5m
+        labels: { severity: ticket, component: postgres }
+        annotations:
+          summary: 'PostgresReplicaLag : cellule {{ $externalLabels.cell }}, aziz-postgres, retard de réplique {{ $value }} s.'
+          runbook: docs/ops/incidents/postgres.md
+      - alert: PostgresConnectionsHigh
+        expr: |
+          sum(cnpg_backends_total{namespace=~"aziz-.*"}) / max(cnpg_pg_settings_setting{namespace=~"aziz-.*",name="max_connections"}) > 0.8
+        for: 5m
+        labels: { severity: ticket, component: postgres }
+        annotations:
+          summary: 'PostgresConnectionsHigh : cellule {{ $externalLabels.cell }}, aziz-postgres, connexions à {{ $value | humanizePercentage }} de max_connections.'
+          runbook: docs/ops/incidents/postgres.md
+      # local-path ne borne pas un volume (D 10.2, point 9) : système de fichiers du nœud qui porte son dossier.
+      - alert: PostgresDiskHigh
+        expr: |
+          1 - node_filesystem_avail_bytes{mountpoint=~"/|/var/lib/rancher(/.*)?",fstype!~"tmpfs|overlay"}
+            / node_filesystem_size_bytes{mountpoint=~"/|/var/lib/rancher(/.*)?",fstype!~"tmpfs|overlay"} > 0.8
+        for: 5m
+        labels: { severity: page, component: postgres }
+        annotations:
+          summary: 'PostgresDiskHigh : cellule {{ $externalLabels.cell }}, nœud {{ $labels.instance }}, volume local rempli à {{ $value | humanizePercentage }}.'
+          runbook: docs/ops/incidents/database-full.md
+      - alert: AuditPartitionsLow
+        expr: aziz_audit_future_partitions < 3
+        for: 1h
+        labels: { severity: ticket, component: postgres }
+        annotations:
+          summary: 'AuditPartitionsLow : cellule {{ $externalLabels.cell }}, aziz-postgres, {{ $value }} partition(s) d''audit future(s).'
+          runbook: docs/ops/incidents/postgres.md
+      # « Un pod non prêt » rapporté aux répliques voulues (1 au palier ephemeral, 3 sinon) ; copies saines : indicateur
+      # de santé de Garage (`cluster_healthy`, nom à confirmer à l'installation).
+      - alert: ObjectStoreDegraded
+        expr: |
+          kube_statefulset_status_replicas_ready{namespace=~"aziz-.*",statefulset="aziz-objectstore"}
+            < kube_statefulset_replicas{namespace=~"aziz-.*",statefulset="aziz-objectstore"}
+          or min(cluster_healthy{namespace=~"aziz-.*"}) == 0
+        for: 10m
+        labels: { severity: page, component: objectstore }
+        annotations:
+          summary: 'ObjectStoreDegraded : cellule {{ $externalLabels.cell }}, aziz-objectstore dégradé (valeur {{ $value }}).'
+          runbook: docs/ops/incidents/node-lost.md
+      - alert: QueueStalled
+        expr: aziz_queue_oldest_seconds{queue="run.step"} > 300
+        for: 5m
+        labels: { severity: page, component: queue }
+        annotations:
+          summary: 'QueueStalled : cellule {{ $externalLabels.cell }}, file {{ $labels.queue }}, plus ancienne tâche en attente depuis {{ $value }} s.'
+          runbook: docs/ops/incidents/queue.md
+      - alert: QueueStalled
+        expr: |
+          aziz_queue_oldest_seconds{queue=~"approval.expire|notify.email"} > 300
+          or aziz_queue_oldest_seconds{queue!~"run.step|approval.expire|notify.email"} > 1800
+        for: 5m
+        labels: { severity: ticket, component: queue }
+        annotations:
+          summary: 'QueueStalled : cellule {{ $externalLabels.cell }}, file {{ $labels.queue }}, plus ancienne tâche en attente depuis {{ $value }} s.'
+          runbook: docs/ops/incidents/queue.md
+      - alert: CellNearlyFull
+        expr: "aziz_accounts_active >= 0.9 * \
+          5000\
+          "
+        for: 1h
+        labels: { severity: ticket, component: capacity }
+        annotations:
+          summary: 'CellNearlyFull : cellule {{ $externalLabels.cell }}, {{ $value }} comptes actifs, 90 % de MAX_ACCOUNTS atteints.'
+          runbook: docs/ops/incidents/capacity.md

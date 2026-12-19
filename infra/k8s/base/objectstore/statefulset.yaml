@@ -1,0 +1,96 @@
+# A 5.4, A 5.10 : Garage (verrou : docker.io/dxflrs/garage), 3 pods sur 3 nœuds distincts, 3 copies de chaque objet,
+# disques locaux (local-path). Sondes de B.3.3. Secrets montés en fichiers (A 5.11).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: aziz-objectstore
+  labels:
+    app.kubernetes.io/name: aziz-objectstore
+spec:
+  serviceName: aziz-objectstore-headless
+  replicas: 3
+  # Les trois nœuds démarrent ensemble : la tâche des seaux les relie et pose la disposition.
+  podManagementPolicy: Parallel
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-objectstore
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-objectstore
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: aziz-objectstore
+      containers:
+        - name: garage
+          image: docker.io/dxflrs/garage@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+          command: ["/garage"]
+          args: ["-c", "/etc/garage/garage.toml", "server"]
+          ports:
+            - { name: s3, containerPort: 3900 }
+            - { name: rpc, containerPort: 3901 }
+            - { name: admin, containerPort: 3903 }
+          # à confirmer par l'essai S1, critère 6 : /health rend 200 quand le nœud sert (disposition posée).
+          startupProbe:
+            httpGet: { path: /health, port: admin }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
+          livenessProbe:
+            httpGet: { path: /health, port: admin }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /health, port: admin }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            limits: { cpu: "2", memory: 2Gi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: config, mountPath: /etc/garage, readOnly: true }
+            - { name: admin, mountPath: /var/run/secrets/aziz/aziz-objectstore-admin, readOnly: true }
+            - { name: meta, mountPath: /var/lib/garage/meta }
+            - { name: data, mountPath: /var/lib/garage/data }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 256Mi } }
+        - { name: config, configMap: { name: aziz-objectstore } }
+        - { name: admin, secret: { secretName: aziz-objectstore-admin, defaultMode: 0440 } }
+  volumeClaimTemplates:
+    - metadata:
+        name: meta
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests: { storage: 5Gi }
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests: { storage: 200Gi }

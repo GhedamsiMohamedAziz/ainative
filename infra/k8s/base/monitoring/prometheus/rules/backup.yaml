@@ -1,0 +1,47 @@
+# Sauvegardes (B.8.3, D 8.3, B.7). RestoreDrillStale et EtcdSnapshotStale : aucune source de mesure dans F24
+# (D 10.2, points 5 et 6) ; `absent` les signale tant que la source n'est pas tranchée.
+groups:
+  - name: aziz-backup
+    rules:
+      - alert: WalArchiveFailing
+        expr: max(cnpg_pg_stat_archiver_seconds_since_last_archival{namespace=~"aziz-.*"}) > 900
+        labels: { severity: page, component: postgres }
+        annotations:
+          summary: 'WalArchiveFailing : cellule {{ $externalLabels.cell }}, aziz-postgres, dernier journal archivé il y a {{ $value }} s.'
+          runbook: docs/ops/incidents/backup-failed.md
+      - alert: BaseBackupMissing
+        expr: time() - max(cnpg_collector_last_available_backup_timestamp{namespace=~"aziz-.*"}) > 93600
+        labels: { severity: page, component: postgres }
+        annotations:
+          summary: 'BaseBackupMissing : cellule {{ $externalLabels.cell }}, aziz-postgres, dernière sauvegarde de base il y a {{ $value }} s.'
+          runbook: docs/ops/incidents/backup-failed.md
+      - alert: BackupReceiptMissing
+        expr: time() - kube_cronjob_status_last_successful_time{namespace=~"aziz-.*",cronjob="aziz-backup-export"} > 93600
+        labels: { severity: ticket, component: backup-export }
+        annotations:
+          summary: 'BackupReceiptMissing : cellule {{ $externalLabels.cell }}, aziz-backup-export, dernière exécution réussie il y a {{ $value }} s.'
+          runbook: docs/ops/incidents/backup-failed.md
+      # Règle 2 de B.6.2 : code de sortie 1 du conteneur `backup-export` (métrique selon la version de
+      # kube-state-metrics, D 10.2 point 10).
+      - alert: AuditAnchorMismatch
+        expr: kube_pod_container_status_last_terminated_exitcode{namespace=~"aziz-.*",container="backup-export"} == 1
+        labels: { severity: page, component: backup-export }
+        annotations:
+          summary: 'AuditAnchorMismatch : cellule {{ $externalLabels.cell }}, aziz-backup-export sorti avec le code {{ $value }} (ancre du seau différente de la base).'
+          runbook: docs/ops/incidents/operator-access.md
+      - alert: RestoreDrillStale
+        expr: |
+          time() - max(aziz_restore_drill_last_success_timestamp_seconds) > 3024000
+          or absent(aziz_restore_drill_last_success_timestamp_seconds)
+        labels: { severity: ticket, component: restore-drill }
+        annotations:
+          summary: 'RestoreDrillStale : cellule {{ $externalLabels.cell }}, dernier exercice mensuel réussi il y a {{ $value }} s (1 si la mesure manque).'
+          runbook: docs/ops/incidents/backup-failed.md
+      - alert: EtcdSnapshotStale
+        expr: |
+          time() - max(aziz_etcd_snapshot_last_timestamp_seconds) > 28800
+          or absent(aziz_etcd_snapshot_last_timestamp_seconds)
+        labels: { severity: ticket, component: etcd }
+        annotations:
+          summary: 'EtcdSnapshotStale : cellule {{ $externalLabels.cell }}, dernier instantané d''etcd il y a {{ $value }} s (1 si la mesure manque).'
+          runbook: docs/ops/incidents/node-lost.md

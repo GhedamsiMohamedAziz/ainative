@@ -1,0 +1,10 @@
+# Valeurs de la cellule fusionnées sur les défauts des réglages d'organisation au provisionnement (addendum 8 ;
+# P1 A.7.1 `AZIZ_SETTINGS_DEFAULTS_FILE` : JSON partiel de `TenantSettings`). Tenu par l'exploitant.
+# piggy: objet vide (défauts de P1) tant que le modèle de la cellule n'est pas retenu (essais S3, S5) ; voie de montée :
+# correctif de la surcouche de la cellule, par exemple `{ "ai": { "contextWindow": 32768, "supportsTools": true } }`.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aziz-api-settings-defaults
+data:
+  settings.json: "{}"

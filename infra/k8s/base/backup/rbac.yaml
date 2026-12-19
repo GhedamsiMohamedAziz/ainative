@@ -1,0 +1,29 @@
+# Écart 1 de B.12.2 (accepté, C 0.6) : compte de service de aziz-backup-export limité à `get` sur la ressource Cluster
+# aziz-postgres de son espace (règle 5 de B.6.2 ; PSE-08). Aucun droit sur les Secret ni sur la grappe.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aziz-backup-export
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: aziz-backup-export
+rules:
+  - apiGroups: [postgresql.cnpg.io]
+    resources: [clusters]
+    resourceNames: [aziz-postgres]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: aziz-backup-export
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: aziz-backup-export
+subjects:
+  - kind: ServiceAccount
+    name: aziz-backup-export

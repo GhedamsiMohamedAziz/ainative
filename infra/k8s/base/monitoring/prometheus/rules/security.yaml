@@ -1,0 +1,21 @@
+# Sécurité fondée sur des métriques (B.8.3, D 8.3). Les cinq règles de journaux (LogSecretLeak, K8sExecIntoDataPod,
+# K8sSecretReadByHuman, EgressDeniedSpike, ModelUnavailable) sont des règles de Loki (P5-T045, flux F33).
+groups:
+  - name: aziz-security
+    rules:
+      - alert: ParserOomKilled
+        expr: |
+          kube_pod_container_status_last_terminated_reason{namespace=~"aziz-.*",reason="OOMKilled",pod=~"aziz-(api-parser|tika)-.*"} == 1
+          and on (namespace, pod, container)
+          increase(kube_pod_container_status_restarts_total{namespace=~"aziz-.*",pod=~"aziz-(api-parser|tika)-.*"}[10m]) > 0
+        labels: { severity: ticket, component: parser }
+        annotations:
+          summary: 'ParserOomKilled : cellule {{ $externalLabels.cell }}, pod {{ $labels.pod }} tué pour dépassement de mémoire.'
+          runbook: docs/ops/incidents/queue.md
+      - alert: ApprovalFatigue
+        expr: aziz_approval_fast_deciders >= 1
+        for: 1h
+        labels: { severity: ticket, component: approvals }
+        annotations:
+          summary: 'ApprovalFatigue : cellule {{ $externalLabels.cell }}, {{ $value }} personne(s) approuvent en moins de 3 s (médiane sur 24 h).'
+          runbook: docs/ops/incidents/approval-fatigue.md
