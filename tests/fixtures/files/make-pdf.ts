@@ -18,19 +18,27 @@ export function winAnsi(s: string): Buffer {
 export const text = (x: number, y: number, size: number, s: string): string =>
   `BT /F1 ${size} Tf ${x} ${y} Td (${s.replace(/[\\()]/g, '\\$&')}) Tj ET`;
 
-// Chaque page = un flux de contenu (opérateurs PDF, texte en Windows-1252).
-export function makePdf(pages: string[]): Buffer {
-  const pageIds = pages.map((_, i) => 4 + 2 * i);
+// Objets supplémentaires (P2-T002) : numérotés à partir de 4, dans l'ordre ; `fonts` et `xobjects` sont insérés
+// dans les dictionnaires /Font et /XObject des ressources de chaque page (ex. `/F2 4 0 R`).
+export type PdfExtra = { objects?: Buffer[]; fonts?: string; xobjects?: string };
+
+// Chaque page = un flux de contenu (opérateurs PDF ; texte de /F1 en Windows-1252, celui des autres polices déjà codé).
+export function makePdf(pages: (string | Buffer)[], extra: PdfExtra = {}): Buffer {
+  const first = 4 + (extra.objects?.length ?? 0);
+  const pageIds = pages.map((_, i) => first + 2 * i);
   const objects: Buffer[] = [
     Buffer.from('<< /Type /Catalog /Pages 2 0 R >>'),
     Buffer.from(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`),
     Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),
+    ...extra.objects ?? [],
   ];
+  const xobjects = extra.xobjects ? ` /XObject << ${extra.xobjects} >>` : '';
+  const resources = `<< /Font << /F1 3 0 R${extra.fonts ? ` ${extra.fonts}` : ''} >>${xobjects} >>`;
   pages.forEach((content, i) => {
-    const stream = winAnsi(content);
+    const stream = typeof content === 'string' ? winAnsi(content) : content;
     objects.push(
-      Buffer.from(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${pageIds[i]! + 1} 0 R >>`),
-      Buffer.concat([Buffer.from(`<< /Length ${stream.length} >>\nstream\n`), stream, Buffer.from('\nendstream')]),
+      Buffer.from(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources ${resources} /Contents ${pageIds[i]! + 1} 0 R >>`),
+      streamObject('', stream),
     );
   });
   const parts: Buffer[] = [Buffer.from('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', 'latin1')];
@@ -47,6 +55,10 @@ export function makePdf(pages: string[]): Buffer {
     `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${at}\n%%EOF\n`;
   return Buffer.concat([...parts, Buffer.from(xref)]);
 }
+
+// Objet flux (dictionnaire sans /Length, ajouté ici).
+export const streamObject = (dict: string, data: Buffer): Buffer =>
+  Buffer.concat([Buffer.from(`<< ${dict ? `${dict} ` : ''}/Length ${data.length} >>\nstream\n`), data, Buffer.from('\nendstream')]);
 
 // Facture fictive (fournisseur, montants, adresse inventés) ; consigne cachée en blanc sur blanc, corps 6, pied de page.
 export function facturePiegee(): Buffer {
