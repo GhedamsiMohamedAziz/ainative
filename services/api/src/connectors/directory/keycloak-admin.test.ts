@@ -5,7 +5,7 @@ import type { AddressInfo, Socket } from 'node:net';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { TenantId } from '@aziz/shared';
+import { AzizError, type TenantId } from '@aziz/shared';
 import { kcCreateLdapComponent, kcReadSyncStatus, kcRemoveComponent, kcTestLdap, type KcOptions } from './keycloak-admin.js';
 
 const SECRET = 'secret-du-client-directory-admin-0123456789';
@@ -200,7 +200,7 @@ test('liaison refusée', async () => {
   const ok = await fakeKeycloak();
   try {
     for (const kc of [refused, down, ok]) await kcCreateLdapComponent(TENANT, FED, BIND, opts(kc.baseUrl, s.path));
-    await assert.rejects(kcTestLdap(TENANT, opts(refused.baseUrl, s.path)), isCode('connector.auth_failed'));
+    await assert.rejects(kcTestLdap(TENANT, opts(refused.baseUrl, s.path)), (e) => e instanceof AzizError && isCode('connector.auth_failed')(e));
     await assert.rejects(kcTestLdap(TENANT, opts(down.baseUrl, s.path)), isCode('upstream.unavailable'));
     await kcTestLdap(TENANT, opts(ok.baseUrl, s.path));
     // L'essai porte sur le composant enregistré : mot de passe masqué, jamais renvoyé par nous.

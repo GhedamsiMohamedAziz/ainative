@@ -82,6 +82,50 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'run:browser_task': r(MEMBER_UP),
   // Boîte aux lettres (P6)
   'write:mail': r(MEMBER_UP),
+  // P6/B section 3, colonne « Droit ». « Les siennes », « auteur », « titulaire » : filtrés par la route.
+  // Console, quotas, politique de partage : `read:tenant` ; fédération : `write:settings` ; abonnement : `share:tenant`.
+  // Briques : lanceur et ouverture ; activation
+  'read:brick': r(MEMBER_UP),
+  'admin:brick': r(OWNER, true),
+  // Clés d'API : chacun les siennes
+  'read:api_key': r(ALL),
+  'write:api_key': r(ALL),
+  'delete:api_key': r(ALL),
+  // Webhooks sortants ; `run` = envoi d'essai
+  'read:webhook': r(ADMIN_UP),
+  'write:webhook': r(ADMIN_UP, true),
+  'delete:webhook': r(ADMIN_UP, true),
+  'run:webhook': r(ADMIN_UP),
+  // Factures et paiements ; `write` = payer
+  'read:invoice': r(ADMIN_UP),
+  'write:invoice': r(OWNER),
+  // Gel légal
+  'read:hold': r(ADMIN_UP),
+  'write:hold': r(OWNER, true),
+  'delete:hold': r(OWNER, true),
+  // Courrier hébergé : domaines (`run` = vérification DNS) ; boîtes (`read` : `mine=true` pour un membre)
+  'read:mail_domain': r(ADMIN_UP),
+  'write:mail_domain': r(ADMIN_UP, true),
+  'delete:mail_domain': r(ADMIN_UP, true),
+  'run:mail_domain': r(ADMIN_UP),
+  'read:mailbox': r(MEMBER_UP),
+  'write:mailbox': r(ADMIN_UP, true),
+  'delete:mailbox': r(ADMIN_UP, true),
+  // Objets de membre ; formulaire : supprimer et publier (`share`) réservés à l'admin
+  'read:form': r(MEMBER_UP),
+  'write:form': r(MEMBER_UP),
+  'delete:form': r(ADMIN_UP),
+  'share:form': r(ADMIN_UP),
+  'read:dashboard': r(MEMBER_UP),
+  'write:dashboard': r(MEMBER_UP),
+  'delete:dashboard': r(MEMBER_UP),
+  'read:envelope': r(MEMBER_UP),
+  'write:envelope': r(MEMBER_UP),
+  'read:event': r(MEMBER_UP),
+  'write:event': r(MEMBER_UP),
+  'read:contact': r(MEMBER_UP),
+  'write:contact': r(MEMBER_UP),
+  // `room`, `task`, `note` : aucune ligne humaine (interface de la brique, P6/B 0.3).
 };
 
 // Colonne « Agent » de la matrice 6.3 et portées de 6.2 : toute clé absente est refusée (`forbidden.role`).
@@ -113,19 +157,31 @@ const AGENT_RULES: Readonly<Record<string, AgentRule>> = {
   // Courrier (6.2) : lire (`mail:read`) ; envoyer (`external:send`)
   'read:mail': {},
   'send:mail': {},
+  // Types de P6 (P6/B 0.3 et 4.1) : lire, écrire par la portée du domaine ; envoyer : `<domaine>:write` et
+  // `external:send`, approbation toujours. Aucune ligne pour les sept types d'administration.
+  ...Object.fromEntries(['event', 'contact', 'room', 'task', 'note', 'form', 'envelope', 'dashboard']
+    .flatMap((t) => [[`read:${t}`, {}], [`write:${t}`, {}]])),
+  'send:event': { approval: true },
+  'send:room': { approval: true },
+  'send:envelope': { approval: true },
 };
 
 const DOMAIN: Partial<Record<ResourceType, string>> = {
   file: 'files', folder: 'files', space: 'files',
   table: 'data', row: 'data', source: 'data', plan: 'data', migration: 'data', change_set: 'data',
   web: 'web', browser_task: 'web', skill: 'web', mail: 'mail',
+  event: 'calendar', contact: 'contacts', room: 'chat', task: 'tasks', note: 'notes',
+  form: 'forms', envelope: 'sign', dashboard: 'dashboard',
 };
+// Envoi depuis une brique de P6 : la portée d'écriture du domaine s'ajoute à `external:send` (P6/B 4.1).
+const SEND_NEEDS_WRITE: readonly ResourceType[] = ['event', 'room', 'envelope'];
 const VERB: Partial<Record<Action, Grant['actions'][number]>> = { read: 'read', write: 'write', migrate: 'write', run: 'write', delete: 'delete' };
 
 // Portées requises : `<domaine>:<verbe>`, plus `external:send` pour `send` ou un puits externe.
 function requiredScopes(action: Action, type: ResourceType, ctx: AuthzContext): Scope[] {
   const verb = VERB[action];
   const scopes = verb && DOMAIN[type] ? [`${DOMAIN[type]}:${verb}` as Scope] : [];
+  if (action === 'send' && SEND_NEEDS_WRITE.includes(type)) scopes.push(`${DOMAIN[type]}:write` as Scope);
   if (action === 'send' || ctx.sink === 'external') scopes.push('external:send');
   return scopes;
 }
