@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
 // Fiches exigées à M0 (A-5.0) ; une tâche ajoute la sienne ici.
-const REQUIRED = ['stalwart'];
+const REQUIRED = ['stalwart', 'synapse'];
 const CONCLUSION = /^Conclusion : (adoptée avec repli|adoptée|écartée)$/gm;
 const DATE = /\b\d{4}-\d{2}-\d{2}\b/;
 
