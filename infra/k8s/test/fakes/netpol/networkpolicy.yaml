@@ -1,0 +1,35 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-api-parser
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-api-parser
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-pgbouncer
+      ports:
+        - port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-opencloud
+      ports:
+        - port: http
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-tika
+      ports:
+        - port: 9998
+    # Hors table : le proxy de sortie est refusé à aziz-api-parser (F10, s04).
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-egress
+      ports:
+        - port: 3128
