@@ -1,0 +1,94 @@
+# `aziz-api-parser` (A 5.4, B.3.2 à B.3.4) : image `api`, commande `parser` ; aucune sortie hors base, OpenCloud et Tika
+# (F10) : ni proxy de sortie, ni clé maîtresse, ni liste des adresses de modèle (secrets.test.ts, s04, s17).
+# piggy: AZIZ_OPENCLOUD_URL (http://aziz-opencloud) et AZIZ_TIKA_URL (http://aziz-tika:9998) absents : config.ts de P1
+# refuse toute variable AZIZ_* qu'il ne déclare pas ; voie de montée : les ajouter ici quand P2 les déclare (P2, A-3.4).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aziz-api-parser
+  labels:
+    app.kubernetes.io/name: aziz-api-parser
+spec:
+  # Palier ephemeral ; pilot 2, nominal 3 par sizing.yaml (A 5.4).
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-api-parser
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-api-parser
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 300
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: aziz-api-parser
+      containers:
+        - name: api
+          image: REGISTRY/api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          args: ["parser"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: AZIZ_CELL_ID
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: CELL_ID } }
+            - name: AZIZ_CELL_HOST
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: CELL_HOST } }
+            - { name: AZIZ_HTTP_PORT, value: "8080" }
+            - { name: AZIZ_LOG_LEVEL, value: info }
+            - { name: AZIZ_API_SHUTDOWN_GRACE_SECONDS, value: "290" }
+            - { name: AZIZ_DB_CELL_URL_FILE, value: /var/run/secrets/aziz/aziz-postgres-app/uri-cell }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            # Limite de mémoire : parade aux bombes de décompression (A 5.4).
+            limits: { cpu: "2", memory: 2Gi }
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: postgres-app, mountPath: /var/run/secrets/aziz/aziz-postgres-app, readOnly: true }
+            - { name: opencloud-service, mountPath: /var/run/secrets/aziz/aziz-opencloud-service, readOnly: true }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 2Gi } }
+        - name: postgres-app
+          secret: { secretName: aziz-postgres-app, defaultMode: 288, items: [{ key: uri-cell, path: uri-cell }] }
+        - { name: opencloud-service, secret: { secretName: aziz-opencloud-service, defaultMode: 288 } }

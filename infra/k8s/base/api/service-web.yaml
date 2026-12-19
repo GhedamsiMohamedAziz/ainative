@@ -1,0 +1,15 @@
+# Service de `aziz-api-web` (A 5.5) : 80 → `http` (8080). `worker` et `parser` n'ont pas de service (B.3.2).
+apiVersion: v1
+kind: Service
+metadata:
+  name: aziz-api-web
+  labels:
+    app.kubernetes.io/name: aziz-api-web
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aziz-api-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

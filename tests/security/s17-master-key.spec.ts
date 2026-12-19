@@ -32,14 +32,14 @@ function mounting(r: Omit<Render, 'cell' | 'overlay'>, name: string): string[] {
     .map((o) => `${o.kind}/${o.metadata.name}`).sort();
 }
 
-test('s17: clé absente des pods non autorisés', { todo: 'en attente de P5-T035 et P5-T043' }, () => {
+test('s17: clé absente des pods non autorisés', () => {
   const found = mounting(render('cells/e1/app'), KEY);
   assert.ok(found.length > 0, 'aucun montage trouvé');
   // A 5.11 (tableau des variables, `AZIZ_SECRETS_KEY_DIR`) et B.1.5 test 3 : `api web` et `api worker` seuls.
   assert.deepEqual(found, ['Deployment/aziz-api-web', 'Deployment/aziz-api-worker']);
 });
 
-test('s17: clé absente des sauvegardes', { todo: 'en attente de P5-T035 et P5-T043' }, () => {
+test('s17: clé absente des sauvegardes', { todo: 'en attente de P5-T043' }, () => {
   const backup = render('base/backup');
   assert.equal(backup.status, 0, backup.stderr);
   const jobs = backup.objects.filter((o) => o.kind === 'CronJob' || o.kind === 'Job');

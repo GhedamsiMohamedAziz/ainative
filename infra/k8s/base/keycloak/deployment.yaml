@@ -1,0 +1,120 @@
+# `aziz-keycloak` (A 5.4, A 5.5, B.3.3) : mode production (`start`), journal `info` en JSON, aucun mode de débogage ;
+# nom d'hôte public https://<ID_HOST> ; en-têtes X-Forwarded-* de l'entrée acceptés ; base `keycloak` jointe
+# directement (aziz-postgres-rw, sans PgBouncer) ; découverte entre répliques par la base (pile `jdbc-ping`, port 7800).
+# Brique tierce : sa base et son compte d'amorçage arrivent par `secretKeyRef` (A 5.11, exception de secrets.test.ts) ;
+# UID de l'image (1000, A 5.3). Champs marqués « à confirmer à l'installation » : relevés sur k3d (P5-T048).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aziz-keycloak
+  labels:
+    app.kubernetes.io/name: aziz-keycloak
+spec:
+  # Palier ephemeral ; pilot 2, nominal 2 par sizing.yaml (A 5.4).
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-keycloak
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-keycloak
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: aziz-keycloak
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
+          args: ["start"]
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 9000
+            - name: jgroups
+              containerPort: 7800
+          env:
+            - name: ID_HOST
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: ID_HOST } }
+            - { name: KC_HOSTNAME, value: "https://$(ID_HOST)" }
+            - { name: KC_HOSTNAME_STRICT, value: "true" }
+            - { name: KC_PROXY_HEADERS, value: xforwarded }
+            - { name: KC_HTTP_ENABLED, value: "true" }
+            - { name: KC_HTTP_PORT, value: "8080" }
+            - { name: KC_HTTP_MANAGEMENT_PORT, value: "9000" }
+            - { name: KC_HEALTH_ENABLED, value: "true" }
+            - { name: KC_METRICS_ENABLED, value: "true" }
+            - { name: KC_LOG_LEVEL, value: info }
+            - { name: KC_LOG_CONSOLE_OUTPUT, value: json }
+            - { name: KC_CACHE, value: ispn }
+            - { name: KC_CACHE_STACK, value: jdbc-ping }
+            - { name: KC_DB, value: postgres }
+            - { name: KC_DB_URL_HOST, value: aziz-postgres-rw }
+            - { name: KC_DB_URL_PORT, value: "5432" }
+            - { name: KC_DB_URL_DATABASE, value: keycloak }
+            # à confirmer à l'installation : TLS exigé par la base (sslmode=require des autres accès, B.1.5).
+            - { name: KC_DB_URL_PROPERTIES, value: "?sslmode=require" }
+            - name: KC_DB_USERNAME
+              valueFrom: { secretKeyRef: { name: aziz-postgres-keycloak, key: username } }
+            - name: KC_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: aziz-postgres-keycloak, key: password } }
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              valueFrom: { secretKeyRef: { name: aziz-keycloak-admin, key: username } }
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: aziz-keycloak-admin, key: password } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 500m, memory: 1536Mi }
+            limits: { cpu: "2", memory: 2Gi }
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          # Chemins à confirmer à l'installation (B.3.3).
+          startupProbe:
+            httpGet: { path: /health/started, port: management }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /health/live, port: management }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /health/ready, port: management }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          # Racine en lecture seule : données locales et construction de Quarkus (option `db` changée au premier
+          # démarrage de l'image d'éditeur) en emptyDir ; à confirmer à l'installation (repli : image construite).
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: data, mountPath: /opt/keycloak/data }
+            - { name: quarkus, mountPath: /opt/keycloak/lib/quarkus }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 256Mi } }
+        - { name: data, emptyDir: { sizeLimit: 256Mi } }
+        - { name: quarkus, emptyDir: { sizeLimit: 256Mi } }

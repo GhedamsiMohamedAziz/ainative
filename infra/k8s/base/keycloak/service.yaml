@@ -1,0 +1,16 @@
+# Service de `aziz-keycloak` (A 5.5) : 8080 seul (entrée, `api`, portail, tâche du realm). La santé et les métriques
+# (9000) ne sont jamais exposées : Prometheus les lit sur les pods (F24).
+apiVersion: v1
+kind: Service
+metadata:
+  name: aziz-keycloak
+  labels:
+    app.kubernetes.io/name: aziz-keycloak
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aziz-keycloak
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

@@ -1,0 +1,97 @@
+# `aziz-portal` (A 5.4, B.3.2 à B.3.4) : image `portal`, port `http` 3000, aucun secret de base. Variables : noms de P1
+# (apps/portal/lib/config.ts) ; secrets montés en fichiers (G7) : `aziz-portal-session` et le fichier `portal` de
+# `aziz-keycloak-clients` seuls (secrets.test.ts, colonne Absents).
+# piggy: sondes `tcpSocket` (B.3.3) : le portail ne sert pas encore /healthz ; AZIZ_AUTH_ISSUER et AZIZ_AUTH_JWKS_URL
+# absents de config.ts de P1 ; AZIZ_PORTAL_SESSION_KEY_FILE désigne `current` (la lecture de `previous` pendant un
+# cycle de renouvellement reste à P1) ; voie de montée : `GET /healthz` et ces variables dès que P1 les livre.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aziz-portal
+  labels:
+    app.kubernetes.io/name: aziz-portal
+spec:
+  # Palier ephemeral ; pilot 2, nominal 3 par sizing.yaml (A 5.4).
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-portal
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-portal
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: aziz-portal
+      containers:
+        - name: portal
+          image: REGISTRY/portal@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: AZIZ_CELL_ID
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: CELL_ID } }
+            - name: AZIZ_CELL_HOST
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: CELL_HOST } }
+            - { name: AZIZ_HTTP_PORT, value: "3000" }
+            - { name: AZIZ_LOG_LEVEL, value: info }
+            - { name: AZIZ_PORTAL_API_URL, value: "http://aziz-api-web" }
+            - { name: AZIZ_KEYCLOAK_INTERNAL_URL, value: "http://aziz-keycloak:8080" }
+            - { name: AZIZ_PORTAL_CLIENT_SECRET_FILE, value: /var/run/secrets/aziz/aziz-keycloak-clients/portal }
+            - { name: AZIZ_PORTAL_SESSION_KEY_FILE, value: /var/run/secrets/aziz/aziz-portal-session/current }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          startupProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: portal-session, mountPath: /var/run/secrets/aziz/aziz-portal-session, readOnly: true }
+            - { name: keycloak-clients, mountPath: /var/run/secrets/aziz/aziz-keycloak-clients, readOnly: true }
+      # Fichiers lisibles par le groupe fsGroup seul (0440 = 288).
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 256Mi } }
+        - { name: portal-session, secret: { secretName: aziz-portal-session, defaultMode: 288 } }
+        - name: keycloak-clients
+          secret: { secretName: aziz-keycloak-clients, defaultMode: 288, items: [{ key: portal, path: portal }] }

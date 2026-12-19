@@ -1,0 +1,116 @@
+# `aziz-api-web` (A 5.4, B.3.2 à B.3.4) : image `api`, commande `web`. Variables : noms de P1
+# (services/api/src/config.ts, qui refuse toute variable AZIZ_* inconnue) ; secrets montés en fichiers (G7, A 5.11).
+# piggy: AZIZ_AUTH_ISSUER, AZIZ_AUTH_JWKS_URL, AZIZ_DB_PROV_URL_FILE, AZIZ_OPENCLOUD_URL et AZIZ_SECRETS_ACTIVE_KEY_ID
+# absents : les trois premiers et le quatrième n'existent pas dans config.ts (le démarrage échouerait) ; le cinquième
+# est le fichier `current` de aziz-api-master-key, que P1 lira dans AZIZ_SECRETS_KEY_DIR (demande à P1) ; voie de
+# montée : ajouter chaque variable ici dès que config.ts la déclare (seul le manifeste change, A 7.1).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aziz-api-web
+  labels:
+    app.kubernetes.io/name: aziz-api-web
+spec:
+  # Palier ephemeral ; pilot 2, nominal 4 par sizing.yaml (A 5.4).
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-api-web
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-api-web
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: aziz-api-web
+      containers:
+        - name: api
+          image: REGISTRY/api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          args: ["web"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: AZIZ_CELL_ID
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: CELL_ID } }
+            - name: AZIZ_CELL_HOST
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: CELL_HOST } }
+            - { name: AZIZ_HTTP_PORT, value: "8080" }
+            - { name: AZIZ_LOG_LEVEL, value: info }
+            - { name: AZIZ_API_SHUTDOWN_GRACE_SECONDS, value: "110" }
+            - { name: AZIZ_EGRESS_PROXY_URL, value: "http://aziz-egress:3128" }
+            - { name: AZIZ_DB_CELL_URL_FILE, value: /var/run/secrets/aziz/aziz-postgres-app/uri-cell }
+            - { name: AZIZ_DB_GLOBAL_URL_FILE, value: /var/run/secrets/aziz/aziz-postgres-app/uri-global }
+            - { name: AZIZ_DB_DIRECT_HOST, value: "aziz-postgres-rw:5432" }
+            - { name: AZIZ_KEYCLOAK_INTERNAL_URL, value: "http://aziz-keycloak:8080" }
+            - { name: AZIZ_KEYCLOAK_CLIENT_SECRET_FILE, value: /var/run/secrets/aziz/aziz-keycloak-clients/api }
+            - { name: AZIZ_SECRETS_KEY_DIR, value: /var/run/secrets/aziz/aziz-api-master-key }
+            - { name: AZIZ_AI_ENDPOINTS_FILE, value: /etc/aziz/ai-endpoints/endpoints.json }
+            - { name: AZIZ_SETTINGS_DEFAULTS_FILE, value: /etc/aziz/settings-defaults/settings.json }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: master-key, mountPath: /var/run/secrets/aziz/aziz-api-master-key, readOnly: true }
+            - { name: postgres-app, mountPath: /var/run/secrets/aziz/aziz-postgres-app, readOnly: true }
+            - { name: postgres-prov, mountPath: /var/run/secrets/aziz/aziz-postgres-prov, readOnly: true }
+            - { name: keycloak-clients, mountPath: /var/run/secrets/aziz/aziz-keycloak-clients, readOnly: true }
+            - { name: opencloud-service, mountPath: /var/run/secrets/aziz/aziz-opencloud-service, readOnly: true }
+            - { name: ai-endpoints, mountPath: /etc/aziz/ai-endpoints, readOnly: true }
+            - { name: settings-defaults, mountPath: /etc/aziz/settings-defaults, readOnly: true }
+      # Fichiers lisibles par le groupe fsGroup seul (0440 = 288).
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 256Mi } }
+        - { name: master-key, secret: { secretName: aziz-api-master-key, defaultMode: 288 } }
+        - name: postgres-app
+          secret: { secretName: aziz-postgres-app, defaultMode: 288, items: [{ key: uri-cell, path: uri-cell }, { key: uri-global, path: uri-global }] }
+        - name: postgres-prov
+          secret: { secretName: aziz-postgres-prov, defaultMode: 288, items: [{ key: uri, path: uri }] }
+        - name: keycloak-clients
+          secret: { secretName: aziz-keycloak-clients, defaultMode: 288, items: [{ key: api, path: api }] }
+        - { name: opencloud-service, secret: { secretName: aziz-opencloud-service, defaultMode: 288 } }
+        - { name: ai-endpoints, configMap: { name: aziz-api-ai-endpoints } }
+        - { name: settings-defaults, configMap: { name: aziz-api-settings-defaults } }

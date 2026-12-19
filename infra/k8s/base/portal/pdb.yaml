@@ -1,0 +1,10 @@
+# Budget d'interruption de `aziz-portal` (A 5.4).
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aziz-portal
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-portal
