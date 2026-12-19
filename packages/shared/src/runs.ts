@@ -1,6 +1,10 @@
 import type { ApprovalId, BrowserTaskId, CellId, RunId, TenantId } from './ids.js';
 
-export type RunKind = 'provision' | 'index' | 'import' | 'plan' | 'dry_run' | 'migration' | 'assistant' | 'agent' | 'recording' | 'file_import';
+export const RUN_KINDS = [
+  'provision', 'index', 'import', 'plan', 'dry_run', 'migration', 'assistant', 'agent', 'recording', 'file_import',
+  'mail_import', // ajout P6 (P6/B 0.1) ; `runs.kind` et `RUN_QUEUES` : P1-T078
+] as const;
+export type RunKind = (typeof RUN_KINDS)[number];
 export type RunStatus = 'queued' | 'running' | 'waiting_approval' | 'waiting_browser' | 'done' | 'failed'
   | 'stopped_budget' | 'stopped_expired' | 'cancelled';
 export type RunTrigger = 'user' | 'schedule' | 'file_change' | 'agent' | 'system';
