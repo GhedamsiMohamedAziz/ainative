@@ -1,0 +1,13 @@
+# A 5.5 : joint par l'entrée seule, en clair sur 9980 (TLS terminé par l'entrée).
+apiVersion: v1
+kind: Service
+metadata:
+  name: aziz-collabora
+  labels:
+    app.kubernetes.io/name: aziz-collabora
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aziz-collabora
+  ports:
+    - { name: http, port: 9980, targetPort: http }

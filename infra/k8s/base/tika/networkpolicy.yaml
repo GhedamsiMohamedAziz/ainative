@@ -1,0 +1,15 @@
+# B.4.2 : aziz-tika (F10) ; aucune sortie, DNS compris (aziz-common-dns l'exclut, F26).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-tika
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-tika
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-api-parser } }
+      ports:
+        - port: http

@@ -1,0 +1,10 @@
+# A 5.4 : minAvailable = répliques − 1.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aziz-collabora
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-collabora
