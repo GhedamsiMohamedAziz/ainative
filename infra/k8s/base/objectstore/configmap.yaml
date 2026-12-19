@@ -1,0 +1,105 @@
+# Configuration de Garage (A 5.10) ; noms des réglages et des fichiers de secret : à confirmer par l'essai S1,
+# critère 6 (absent : Garage par défaut, fichiers de B.1.5).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aziz-objectstore
+data:
+  garage.toml: |
+    metadata_dir = "/var/lib/garage/meta"
+    data_dir = "/var/lib/garage/data"
+    db_engine = "lmdb"
+    replication_factor = 3
+    rpc_bind_addr = "[::]:3901"
+    # Réseau des pods de k3s (cluster-cidr par défaut) : à confirmer à l'installation.
+    rpc_public_addr_subnet = "10.42.0.0/16"
+    rpc_secret_file = "/var/run/secrets/aziz/aziz-objectstore-admin/rpc-secret"
+    # Les fichiers d'un Secret monté sont lisibles par le groupe fsGroup (le pod ne tourne pas en root) ; le pod,
+    # seul lecteur, est isolé par sa politique réseau et le gabarit de A 5.3.
+    allow_world_readable_secrets = true
+
+    [s3_api]
+    api_bind_addr = "[::]:3900"
+    s3_region = "garage"
+
+    [admin]
+    api_bind_addr = "[::]:3903"
+    admin_token_file = "/var/run/secrets/aziz/aziz-objectstore-admin/admin-token"
+---
+# Programme de la tâche aziz-objectstore-buckets (B.5.3, B.7), lancé par le Node de l'image `ops`. API
+# d'administration v2 de Garage sur 3903 (chemins à confirmer par l'essai S1, critère 6). Rejouable sans effet :
+# nœuds déjà reliés, disposition déjà posée, seau ou clé déjà présents : inchangés. Arguments : les seaux
+# `aziz-<cellId>-<écrivain>` ; la clé de l'écrivain est lue dans /var/run/secrets/aziz/aziz-objectstore-<écrivain>/.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aziz-objectstore-buckets
+data:
+  buckets.mjs: |
+    import { readFileSync } from 'node:fs';
+    const startedAt = new Date();
+    const secret = (name, file) => readFileSync(`/var/run/secrets/aziz/${name}/${file}`, 'utf8').trim();
+    const token = secret('aziz-objectstore-admin', 'admin-token');
+    const replicas = Number(process.env.OBJECTSTORE_REPLICAS);
+    const capacity = Number(process.env.OBJECTSTORE_CAPACITY_GI) * 2 ** 30;
+    const host = (i) => `aziz-objectstore-${i}.aziz-objectstore-headless`;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    async function api(i, path, body) {
+      const res = await fetch(`http://${host(i)}:3903/v2/${path}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`${path.split('?')[0]} : HTTP ${res.status}`);
+      const text = await res.text();
+      return text ? JSON.parse(text) : {};
+    }
+    // Attente des nœuds : 5 minutes au plus, puis échec (backoffLimit de la tâche).
+    async function nodeId(i) {
+      for (let n = 0; ; n++) {
+        try {
+          const info = await api(i, 'GetNodeInfo?node=self');
+          const id = Object.keys(info?.success ?? {})[0];
+          if (id) return id;
+        } catch (err) {
+          if (n >= 60) throw err;
+        }
+        if (n >= 60) throw new Error(`nœud ${i} sans identifiant`);
+        await sleep(5000);
+      }
+    }
+
+    const detail = { buckets: 0, keys: 0, layout: false };
+    try {
+      const ids = [];
+      for (let i = 0; i < replicas; i++) ids.push(await nodeId(i));
+      await api(0, 'ConnectClusterNodes', ids.map((id, i) => `${id}@${host(i)}:3901`));
+      const layout = await api(0, 'GetClusterLayout');
+      if ((layout.roles ?? []).length === 0) {
+        await api(0, 'UpdateClusterLayout', { roles: ids.map((id) => ({ id, zone: 'aziz', capacity, tags: [] })) });
+        await api(0, 'ApplyClusterLayout', { version: layout.version + 1 });
+        detail.layout = true;
+      }
+      const keys = (await api(0, 'ListKeys')) ?? [];
+      for (const bucket of process.argv.slice(2)) {
+        const writer = bucket.slice(bucket.lastIndexOf('-') + 1);
+        const name = `aziz-objectstore-${writer}`;
+        let info = await api(0, `GetBucketInfo?globalAlias=${encodeURIComponent(bucket)}`);
+        if (!info) { info = await api(0, 'CreateBucket', { globalAlias: bucket }); detail.buckets++; }
+        const accessKeyId = secret(name, 'access-key');
+        if (!(await api(0, `GetKeyInfo?id=${encodeURIComponent(accessKeyId)}`))) {
+          await api(0, 'ImportKey', { accessKeyId, secretAccessKey: secret(name, 'secret-key'), name });
+          detail.keys++;
+        }
+        await api(0, 'AllowBucketKey', { bucketId: info.id, accessKeyId, permissions: { read: true, write: true, owner: false } });
+        // Renouvellement (rotate-secret.ts) : l'ancienne paire du même écrivain est retirée ; l'écrivain, redémarré
+        // ensuite, lit la nouvelle.
+        for (const k of keys.filter((k) => k.name === name && k.id !== accessKeyId)) await api(0, `DeleteKey?id=${encodeURIComponent(k.id)}`, {});
+      }
+      console.log(JSON.stringify({ task: 'aziz-objectstore-buckets', ok: true, startedAt, durationSeconds: (Date.now() - startedAt) / 1000, detail }));
+    } catch (err) {
+      console.log(JSON.stringify({ task: 'aziz-objectstore-buckets', ok: false, startedAt, durationSeconds: (Date.now() - startedAt) / 1000, detail: { ...detail, error: err.message } }));
+      process.exit(1);
+    }
