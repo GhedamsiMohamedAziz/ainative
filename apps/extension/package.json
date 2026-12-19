@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "test": "node --import tsx --test --test-concurrency=1 \"test/**/*.test.ts\"",
     "build": "tsx build.ts",
-    "build:dev": "tsx build.ts --dev"
+    "build:dev": "tsx build.ts --dev",
+    "package": "tsx build.ts --package"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",
