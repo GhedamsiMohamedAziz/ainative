@@ -1,0 +1,81 @@
+# aziz-loki (A 5.4) : processus unique, une réplique, `Recreate`, grâce 60 s ; aucun volume persistant (index et
+# morceaux dans le seau aziz-<cellId>-logs). Clés S3 du Secret aziz-objectstore-logs (A 5.11) par variables.
+# piggy: journal d'écriture anticipée en emptyDir, les lignes non encore écrites dans le seau sont perdues si le pod
+# meurt ; voie de montée : volume persistant de quelques Gi pour /loki.
+# piggy: Secret aziz-objectstore-logs attendu dans aziz-monitoring alors que init-secrets.ts le crée dans
+# aziz-<cellId> ; voie de montée : init-secrets.ts le pose aussi dans aziz-monitoring (lecteur aziz-loki).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aziz-loki
+  labels:
+    app.kubernetes.io/name: aziz-loki
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-loki
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-loki
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: loki
+          image: docker.io/grafana/loki@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+          args:
+            - -config.file=/etc/loki/config/loki.yaml
+            - -config.expand-env=true
+            - -target=all
+          env:
+            - name: S3_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: aziz-objectstore-logs, key: access-key } }
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: aziz-objectstore-logs, key: secret-key } }
+          ports:
+            - name: http
+              containerPort: 3100
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /ready, port: http }
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 6
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            limits: { cpu: "1", memory: 2Gi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: data, mountPath: /loki }
+            - { name: config, mountPath: /etc/loki/config, readOnly: true }
+            - { name: rules, mountPath: /etc/loki/rules, readOnly: true }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }
+        - name: data
+          emptyDir: { sizeLimit: 10Gi }
+        - name: config
+          configMap:
+            name: aziz-loki-config
+            items: [{ key: loki.yaml, path: loki.yaml }]
+        # Locataire unique `fake` : le ruler lit /etc/loki/rules/fake/*.yaml.
+        - name: rules
+          configMap:
+            name: aziz-loki-config
+            items: [{ key: log-rules.yaml, path: fake/log-rules.yaml }]

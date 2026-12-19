@@ -1,4 +1,7 @@
-# B.4.2, zone ops : aziz-prometheus (F24, F25) et aziz-alertmanager (F24, F25, F33). `aziz.io/cell: cell` des pairs de
+# B.4.2, zone ops : aziz-prometheus (F24, F25) et aziz-alertmanager (F24, F25, F33) ; P5-T045 : aziz-loki (F23,
+# F25, F33), aziz-alloy, aziz-grafana (F25), aziz-kube-state-metrics (F24). aziz-node-exporter, dans le réseau de
+# l'hôte, n'a pas de politique (B.4.1 point 8). Sorties vers l'API Kubernetes (Alloy, kube-state-metrics) : même
+# correctif de la surcouche que Prometheus. `aziz.io/cell: cell` des pairs de
 # zone app est remplacé par CELL_ID par la surcouche cells/<cellId>/cluster. Sortie de Prometheus vers l'API
 # Kubernetes (6443) : ipBlock des nœuds serveurs posé par un correctif de la surcouche (B.4.2, forme à confirmer).
 apiVersion: networking.k8s.io/v1
@@ -74,3 +77,74 @@ spec:
         - namespaceSelector: { matchLabels: { aziz.io/zone: app, aziz.io/cell: cell } }
           podSelector: { matchLabels: { app.kubernetes.io/name: aziz-egress-smtp } }
       ports: [{ port: 2525 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-loki
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-loki
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-alloy } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-grafana } }
+      ports: [{ port: 3100 }]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { aziz.io/zone: app, aziz.io/cell: cell } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: aziz-objectstore } }
+      ports: [{ port: 3900 }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-alertmanager } }
+      ports: [{ port: 9093 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-alloy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-alloy
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-loki } }
+      ports: [{ port: 3100 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-grafana
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-grafana
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-prometheus } }
+      ports: [{ port: 9090 }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-loki } }
+      ports: [{ port: 3100 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-kube-state-metrics
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-kube-state-metrics
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: aziz-prometheus } }
+      ports: [{ port: metrics }]
+  egress: []

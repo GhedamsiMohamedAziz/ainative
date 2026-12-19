@@ -1,0 +1,33 @@
+# Grafana (A 5.14, D 8.5) : sources de données et fournisseur de tableaux de bord, en fichiers ; rien n'est modifiable
+# depuis l'interface (accès par `kubectl port-forward` seulement).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aziz-grafana-provisioning
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    prune: true
+    datasources:
+      - name: Prometheus
+        uid: aziz-prometheus
+        type: prometheus
+        access: proxy
+        url: http://aziz-prometheus:9090
+        isDefault: true
+        editable: false
+      - name: Loki
+        uid: aziz-loki
+        type: loki
+        access: proxy
+        url: http://aziz-loki:3100
+        editable: false
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: aziz
+        type: file
+        disableDeletion: true
+        allowUiUpdates: false
+        options:
+          path: /var/lib/grafana-dashboards

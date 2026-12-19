@@ -1,0 +1,72 @@
+# aziz-node-exporter (A 5.4, D 8.1, PSE-04) : un pod par nœud, serveurs compris, dans le réseau de l'hôte (hors des
+# politiques réseau, B.4.1 point 8) ; /proc, /sys et / de l'hôte en lecture seule ; aucun jeton monté.
+# Métriques sur 9100 (port `metrics`, tâche aziz-workloads de Prometheus, F24). L'API pose hostPort = 9100 sur un pod
+# du réseau de l'hôte : ce n'est pas un port ouvert de plus, c'est le même.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: aziz-node-exporter
+  labels:
+    app.kubernetes.io/name: aziz-node-exporter
+spec:
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 1 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-node-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-node-exporter
+      annotations:
+        aziz.io/pod-security-exception: PSE-04
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      hostNetwork: true
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      tolerations:
+        - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+        - { key: node-role.kubernetes.io/master, operator: Exists, effect: NoSchedule }
+      containers:
+        - name: node-exporter
+          image: quay.io/prometheus/node-exporter@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7
+          args:
+            - --path.procfs=/host/proc
+            - --path.sysfs=/host/sys
+            - --path.rootfs=/host/root
+            - --web.listen-address=:9100
+            - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/k3s/containerd/.+|var/lib/kubelet/.+)($|/)
+          ports:
+            - name: metrics
+              containerPort: 9100
+          readinessProbe:
+            httpGet: { path: /, port: metrics }
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 64Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: proc, mountPath: /host/proc, readOnly: true }
+            - { name: sys, mountPath: /host/sys, readOnly: true }
+            - { name: root, mountPath: /host/root, readOnly: true, mountPropagation: HostToContainer }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }
+        - name: proc
+          hostPath: { path: /proc }
+        - name: sys
+          hostPath: { path: /sys }
+        - name: root
+          hostPath: { path: / }

@@ -1,0 +1,15 @@
+# Métriques de kube-state-metrics sur 8080 (F24) ; Prometheus découvre le pod, ce service sert à l'exploitant.
+apiVersion: v1
+kind: Service
+metadata:
+  name: aziz-kube-state-metrics
+  labels:
+    app.kubernetes.io/name: aziz-kube-state-metrics
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aziz-kube-state-metrics
+  ports:
+    - name: metrics
+      port: 8080
+      targetPort: metrics

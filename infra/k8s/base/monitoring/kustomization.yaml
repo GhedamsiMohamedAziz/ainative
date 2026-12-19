@@ -15,6 +15,19 @@ resources:
   - alertmanager/configmap.yaml
   - alertmanager/service.yaml
   - alertmanager/statefulset.yaml
+  - loki/configmap.yaml
+  - loki/service.yaml
+  - loki/deployment.yaml
+  - alloy/rbac.yaml
+  - alloy/configmap.yaml
+  - alloy/daemonset.yaml
+  - grafana/configmap-datasources.yaml
+  - grafana/service.yaml
+  - grafana/deployment.yaml
+  - node-exporter/daemonset.yaml
+  - kube-state-metrics/rbac.yaml
+  - kube-state-metrics/service.yaml
+  - kube-state-metrics/deployment.yaml
 patches:
   - path: namespace.yaml
     target: { kind: Namespace }
@@ -26,6 +39,12 @@ configMapGenerator:
       - prometheus/rules/backup.yaml
       - prometheus/rules/security.yaml
       - prometheus/rules/nodes.yaml
+  # D 8.5 : tableaux de bord de Grafana, lus par le fournisseur `aziz` (grafana/configmap-datasources.yaml).
+  - name: aziz-grafana-dashboards
+    files:
+      - grafana/dashboards/cell.json
+      - grafana/dashboards/postgres.json
+      - grafana/dashboards/backup.json
 labels:
   - pairs:
       app.kubernetes.io/part-of: aziz

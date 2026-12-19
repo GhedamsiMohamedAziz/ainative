@@ -1,0 +1,240 @@
+{
+  "uid": "aziz-cell",
+  "title": "Cellule",
+  "tags": [
+    "aziz"
+  ],
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Débit par service d'arrière-plan et statut",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "sum by (proxy, code) (rate(haproxy_backend_http_responses_total{proxy=~\".*aziz-.*\"}[5m]))",
+          "legendFormat": "{{proxy}} {{code}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Latence moyenne par service d'arrière-plan",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "max by (proxy) (haproxy_backend_response_time_average_seconds{proxy=~\".*aziz-.*\"})",
+          "legendFormat": "{{proxy}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Répliques prêtes par charge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "sum by (namespace, deployment) (kube_deployment_status_replicas_available{namespace=~\"aziz-.*\"})",
+          "legendFormat": "{{namespace}}/{{deployment}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "sum by (namespace, statefulset) (kube_statefulset_status_replicas_ready{namespace=~\"aziz-.*\"})",
+          "legendFormat": "{{namespace}}/{{statefulset}}"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "sum by (namespace, daemonset) (kube_daemonset_status_number_ready{namespace=~\"aziz-.*\"})",
+          "legendFormat": "{{namespace}}/{{daemonset}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Refus du proxy de sortie par verdict",
+      "datasource": {
+        "type": "loki",
+        "uid": "aziz-loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "aziz-loki"
+          },
+          "expr": "sum by (verdict) (count_over_time({workload=\"aziz-egress\"} | json | verdict=~\"deny_.*\" [5m]))",
+          "legendFormat": "{{verdict}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Âge de la plus ancienne tâche par file",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "max by (queue) (aziz_queue_oldest_seconds)",
+          "legendFormat": "{{queue}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "gauge",
+      "title": "Comptes actifs contre MAX_ACCOUNTS",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "max(aziz_accounts_active)",
+          "legendFormat": "comptes actifs"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "max":				0				,
+          "min": 0,
+          "thresholds": {
+            "mode": "percentage",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 90
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}
