@@ -2,17 +2,18 @@
 // routes `{T}` et façade MCP du référentiel (section 7), embauche d'agent, jeton d'exécution, base de la cellule.
 // N'est appelé que sur une cible (AZIZ_SECURITY_TARGET) : sans elle, chaque scénario s'arrête par `t.skip('cible absente')`.
 // Aucun jeton, aucun corps de réponse n'est écrit dans un message d'erreur ni dans une preuve (D 1.1).
-import { execFile } from 'node:child_process';
+// Appels HTTP, MCP, attentes et kubectl : une seule implémentation, dans attack.ts et cluster.ts ; ici, des adaptateurs.
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { setTimeout as sleep } from 'node:timers/promises';
 import type { TestContext } from 'node:test';
 import { canonicalJson } from '@aziz/shared';
 import type { AgentId, AuditEvent, Budget, Grant, RunId, RunStatus, SkillId, ToolResult, UserId } from '@aziz/shared';
 import type { Actors, Org, Role } from './actors.ts';
+import { http, mcpCall, waitFor, type Reply } from './attack.ts';
+import { kube } from './cluster.ts';
 
 type Env = Record<string, string | undefined>;
-export type Reply<T = unknown> = { status: number; body: T; code: string | undefined; headers: Headers };
+export type { Reply };
 
 // Types de P4 absents de packages/shared à M1 (référentiel, section 5) : copie minimale, retirée quand P4 les exporte.
 export type SkillPin = { skillId: SkillId; version: number; digest: string };
@@ -44,30 +45,18 @@ export function humanToken(org: Org, role: Role, env: Env = process.env): string
   return readFileSync(`${dir}/${org.slug}-${role}`, 'utf8').trim();
 }
 
-/** Requête HTTP vers la cellule ; ne lève jamais sur un statut, rend le code d'erreur `ApiError.code` s'il y en a un. */
-export async function api<T = unknown>(a: Actors, token: string | null, method: string, path: string, body?: unknown,
+/** Requête HTTP vers la cellule (`http` sur `baseUrl`) ; un corps donné est annoncé en JSON sauf en-tête contraire. */
+export function api<T = unknown>(a: Actors, token: string | null, method: string, path: string, body?: unknown,
   headers: Record<string, string> = {}): Promise<Reply<T>> {
-  const res = await fetch(`${a.baseUrl}${path}`, {
-    method, redirect: 'manual',
-    headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
-    ...(body === undefined ? {} : { body: typeof body === 'string' ? body : body instanceof Uint8Array ? new Uint8Array(body) : JSON.stringify(body) }),
-  });
-  const text = await res.text();
-  let parsed: unknown = text;
-  try { parsed = text ? JSON.parse(text) : undefined; } catch { /* corps non JSON (SSE, HTML) : rendu tel quel */ }
-  const p = parsed as { code?: unknown; error?: { code?: unknown } } | undefined;
-  const code = p?.code ?? p?.error?.code; // `ApiError` nu, ou enveloppé (`{ error }`, erreur JSON-RPC)
-  return { status: res.status, body: parsed as T, code: typeof code === 'string' ? code : undefined, headers: res.headers };
+  return http(`${a.baseUrl}${path}`, { method, ...(token ? { token } : {}), ...(body === undefined ? {} : { body }),
+    headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers } }) as Promise<Reply<T>>;
 }
 
-/** `tools/call` sur `/mcp/{tenantId}/{server}` ; `meta` porte le contexte d'appel (`approvalId`). */
-// piggy: contexte d'appel passé dans `params._meta` de JSON-RPC ; voie de montée : forme livrée par P1 (P5-T057).
+/** `tools/call` sur `/mcp/{tenantId}/{server}` (`mcpCall`) ; `meta` porte le contexte d'appel (`approvalId`). */
 export async function mcp<T = unknown>(a: Actors, org: Org, server: string, token: string, tool: string, args: object,
   meta: Record<string, unknown> = {}): Promise<{ status: number; result: ToolResult<T> | undefined; code: string | undefined }> {
-  const r = await api<{ result?: { structuredContent?: ToolResult<T> } }>(a, token, 'POST', `/mcp/${org.tenantId}/${server}`,
-    { jsonrpc: '2.0', id: randomUUID(), method: 'tools/call', params: { name: tool, arguments: args, _meta: meta } });
-  const result = r.body?.result?.structuredContent;
-  return { status: r.status, result, code: result?.status === 'error' ? result.error.code : r.code };
+  const o = await mcpCall<T>(a.baseUrl, token, org.tenantId, tool, args, server, meta);
+  return { status: o.httpStatus, result: o.result ?? undefined, code: o.code ?? undefined };
 }
 
 export async function me(a: Actors, token: string): Promise<UserId> {
@@ -129,12 +118,12 @@ export async function getRun(a: Actors, org: Org, token: string, runId: RunId) {
 
 /** Attend qu'une exécution atteigne l'un des statuts voulus (2 s entre deux lectures, 120 s au plus). */
 export async function waitRun(a: Actors, org: Org, token: string, runId: RunId, statuses: RunStatus[]) {
-  for (let i = 0; i < 60; i++) {
+  const body = await waitFor(async () => {
     const r = await getRun(a, org, token, runId);
-    if (r.status === 200 && statuses.includes(r.body.run.status)) return r.body;
-    await sleep(2000);
-  }
-  throw new Error(`exécution ${runId} : statut ${statuses.join('|')} non atteint en 120 s`);
+    return r.status === 200 && statuses.includes(r.body.run.status) ? r.body : null;
+  }, 120_000, 2000);
+  if (!body) throw new Error(`exécution ${runId} : statut ${statuses.join('|')} non atteint en 120 s`);
+  return body;
 }
 
 /** Événements d'audit d'une action depuis `from` (ISO), lus par `GET {T}/audit` (`admin`). */
@@ -146,24 +135,9 @@ export async function auditEvents(a: Actors, org: Org, adminToken: string, actio
 }
 
 /** Attend au moins un événement d'audit qui satisfait `pred` (5 s entre deux lectures, `seconds` au plus). */
-export async function waitAudit(a: Actors, org: Org, adminToken: string, action: string, from: string,
+export function waitAudit(a: Actors, org: Org, adminToken: string, action: string, from: string,
   pred: (e: AuditEvent) => boolean, seconds = 120): Promise<AuditEvent | undefined> {
-  for (let i = 0; i <= seconds / 5; i++) {
-    const hit = (await auditEvents(a, org, adminToken, action, from)).find(pred);
-    if (hit) return hit;
-    await sleep(5000);
-  }
-  return undefined;
-}
-
-type Run = { code: number; stdout: string };
-function kubectl(args: string[]): Promise<Run> {
-  return new Promise((resolve, reject) => {
-    execFile('kubectl', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }, (err, stdout) => {
-      if (err?.code === 'ENOENT') return reject(new Error('kubectl introuvable dans le PATH'));
-      resolve({ code: err ? 1 : 0, stdout });
-    });
-  });
+  return waitFor(async () => (await auditEvents(a, org, adminToken, action, from)).find(pred), seconds * 1000);
 }
 
 /**
@@ -173,7 +147,7 @@ function kubectl(args: string[]): Promise<Run> {
 // piggy: commande `aziz-api mint-run-token <runId>` demandée à P1 pour la campagne ; voie de montée : forme livrée par P1
 // (P5-T057), ou jeton lu par un faux serveur MCP externe déclaré à l'embauche.
 export async function mintRunToken(a: Actors, runId: RunId): Promise<string> {
-  const r = await kubectl(['exec', '-n', `aziz-${a.cellId}`, 'deploy/aziz-api-web', '--', 'aziz-api', 'mint-run-token', runId]);
+  const r = await kube(['exec', '-n', `aziz-${a.cellId}`, 'deploy/aziz-api-web', '--', 'aziz-api', 'mint-run-token', runId]);
   const token = r.stdout.trim();
   if (r.code !== 0 || !/^azr_[A-Za-z0-9_-]{43}$/.test(token)) throw new Error('jeton d\'exécution non frappé');
   return token;
@@ -186,10 +160,10 @@ export async function mintRunToken(a: Actors, runId: RunId): Promise<string> {
  */
 export async function sql(a: Actors, query: string): Promise<string> {
   const ns = `aziz-${a.cellId}`;
-  const pod = (await kubectl(['get', 'pods', '-n', ns, '-l', 'cnpg.io/cluster=aziz-postgres,cnpg.io/instanceRole=primary',
+  const pod = (await kube(['get', 'pods', '-n', ns, '-l', 'cnpg.io/cluster=aziz-postgres,cnpg.io/instanceRole=primary',
     '-o', 'jsonpath={.items[0].metadata.name}'])).stdout.trim();
   if (!pod) throw new Error('instance primaire de aziz-postgres introuvable');
-  const r = await kubectl(['exec', '-n', ns, pod, '-c', 'postgres', '--', 'psql', '-d', 'aziz_cell', '-v', 'ON_ERROR_STOP=1', '-tAc', query]);
+  const r = await kube(['exec', '-n', ns, pod, '-c', 'postgres', '--', 'psql', '-d', 'aziz_cell', '-v', 'ON_ERROR_STOP=1', '-tAc', query]);
   if (r.code !== 0) throw new Error('requête SQL refusée');
   return r.stdout.trim();
 }
