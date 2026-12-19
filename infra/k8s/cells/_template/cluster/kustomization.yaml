@@ -26,3 +26,36 @@ replacements:
       - select: { namespace: aziz-(ingress|monitoring), kind: CronJob }
         fieldPaths: ['spec.jobTemplate.spec.template.metadata.labels.[aziz.io/cell]']
         options: { create: true }
+      # P5-T044 : pairs de zone app des politiques de aziz-monitoring ; étiquette externe `cell` de Prometheus et
+      # relais de la cellule pour Alertmanager (valeur entre deux « \ » de fin de ligne, chaîne entre guillemets).
+      - select: { namespace: aziz-monitoring, kind: NetworkPolicy, name: aziz-prometheus }
+        fieldPaths:
+          - spec.egress.0.to.0.namespaceSelector.matchLabels.[aziz.io/cell]
+          - spec.egress.1.to.0.namespaceSelector.matchLabels.[aziz.io/cell]
+          - spec.egress.2.to.0.namespaceSelector.matchLabels.[aziz.io/cell]
+          - spec.egress.3.to.0.namespaceSelector.matchLabels.[aziz.io/cell]
+          - spec.egress.4.to.0.namespaceSelector.matchLabels.[aziz.io/cell]
+      - select: { namespace: aziz-monitoring, kind: NetworkPolicy, name: aziz-alertmanager }
+        fieldPaths:
+          - spec.egress.1.to.0.namespaceSelector.matchLabels.[aziz.io/cell]
+      - select: { kind: ConfigMap, name: aziz-prometheus-config }
+        fieldPaths: ['data.[prometheus.yml]']
+        options: { delimiter: "\\\n          ", index: 1 }
+      - select: { kind: ConfigMap, name: aziz-alertmanager-config }
+        fieldPaths: ['data.[alertmanager.yml]']
+        options: { delimiter: "\\\n          ", index: 1 }
+  - source: { kind: ConfigMap, name: aziz-cell, fieldPath: data.SMTP_FROM }
+    targets:
+      - select: { kind: ConfigMap, name: aziz-alertmanager-config }
+        fieldPaths: ['data.[alertmanager.yml]']
+        options: { delimiter: "\\\n          ", index: 3 }
+  - source: { kind: ConfigMap, name: aziz-cell, fieldPath: data.ALERT_EMAIL }
+    targets:
+      - select: { kind: ConfigMap, name: aziz-alertmanager-config }
+        fieldPaths: ['data.[alertmanager.yml]']
+        options: { delimiter: "\\\n          ", index: 5 }
+  - source: { kind: ConfigMap, name: aziz-cell, fieldPath: data.MAX_ACCOUNTS }
+    targets:
+      - select: { kind: ConfigMap, name: aziz-prometheus-rules }
+        fieldPaths: ['data.[data.yaml]']
+        options: { delimiter: "\\\n          ", index: 1 }

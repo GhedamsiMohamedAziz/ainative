@@ -1,0 +1,88 @@
+# Disponibilité (B.8.3, D 8.3). Noms de métriques des exportateurs à confirmer à l'installation contre le verrou ;
+# une métrique introuvable se signale par `absent(…)` dans la règle de même nom, jamais par une alerte retirée.
+groups:
+  - name: aziz-availability
+    rules:
+      - alert: WorkloadUnavailable
+        expr: |
+          kube_deployment_status_replicas_available{namespace=~"aziz-.*",deployment=~"aziz-(api-web|portal|keycloak|opencloud|pgbouncer)"} == 0
+          or kube_statefulset_status_replicas_ready{namespace=~"aziz-.*",statefulset="aziz-opencloud"} == 0
+        for: 1m
+        labels: { severity: page, component: workload }
+        annotations:
+          summary: 'WorkloadUnavailable : cellule {{ $externalLabels.cell }}, {{ $labels.namespace }}/{{ $labels.deployment }}{{ $labels.statefulset }} sans pod prêt (valeur {{ $value }}).'
+          runbook: docs/ops/incidents/workload-down.md
+      - alert: WorkloadDegraded
+        expr: |
+          kube_deployment_status_replicas_available{namespace=~"aziz-.*"} < kube_deployment_spec_replicas{namespace=~"aziz-.*"}
+          or kube_statefulset_status_replicas_ready{namespace=~"aziz-.*"} < kube_statefulset_replicas{namespace=~"aziz-.*"}
+          or kube_daemonset_status_number_ready{namespace=~"aziz-.*"} < kube_daemonset_status_desired_number_scheduled{namespace=~"aziz-.*"}
+        for: 10m
+        labels: { severity: ticket, component: workload }
+        annotations:
+          summary: 'WorkloadDegraded : cellule {{ $externalLabels.cell }}, {{ $labels.namespace }}/{{ $labels.deployment }}{{ $labels.statefulset }}{{ $labels.daemonset }} à {{ $value }} réplique(s) prête(s), moins que voulu.'
+          runbook: docs/ops/incidents/workload-down.md
+      - alert: CollaboraPodDown
+        expr: kube_pod_status_ready{namespace=~"aziz-.*-office",condition="true"} == 0
+        for: 2m
+        labels: { severity: page, component: collabora }
+        annotations:
+          summary: 'CollaboraPodDown : cellule {{ $externalLabels.cell }}, pod {{ $labels.pod }} non prêt (valeur {{ $value }}).'
+          runbook: docs/ops/incidents/collabora.md
+      - alert: Api5xxHigh
+        expr: |
+          sum(rate(haproxy_backend_http_responses_total{proxy=~".*aziz-api-web.*",code="5xx"}[5m]))
+          / sum(rate(haproxy_backend_http_responses_total{proxy=~".*aziz-api-web.*"}[5m])) > 0.02
+        for: 5m
+        labels: { severity: page, component: api-web }
+        annotations:
+          summary: 'Api5xxHigh : cellule {{ $externalLabels.cell }}, aziz-api-web, part de réponses 5xx {{ $value | humanizePercentage }}.'
+          runbook: docs/ops/incidents/workload-down.md
+      # Le contrôleur d'entrée n'expose pas d'histogramme par service : moyenne glissante de HAProxy (D 8.3), qui
+      # ne peut pas exclure le flux de l'assistant (règle 3 de B.2.1).
+      - alert: ApiLatencyHigh
+        expr: max(haproxy_backend_response_time_average_seconds{proxy=~".*aziz-api-web.*"}) > 0.8
+        for: 10m
+        labels: { severity: ticket, component: api-web }
+        annotations:
+          summary: 'ApiLatencyHigh : cellule {{ $externalLabels.cell }}, aziz-api-web, temps de réponse moyen {{ $value | humanizeDuration }}.'
+          runbook: docs/ops/incidents/workload-down.md
+      # L'exportateur ne compte que la classe 4xx : les 429 sont les requêtes refusées par la règle de débit de
+      # l'entrée (`http-request deny deny_status 429`), comptées comme refus du frontal (D 10.2, point 8).
+      - alert: RateLimitedHigh
+        expr: |
+          sum(rate(haproxy_frontend_requests_denied_total[10m])) / sum(rate(haproxy_frontend_http_requests_total[10m])) > 0.05
+        for: 10m
+        labels: { severity: ticket, component: ingress }
+        annotations:
+          summary: 'RateLimitedHigh : cellule {{ $externalLabels.cell }}, entrée, part de réponses 429 {{ $value | humanizePercentage }}.'
+          runbook: docs/ops/incidents/workload-down.md
+      # Port de métriques de cert-manager absent de F24 (D 10.2, point 7) : `absent` signale la mesure manquante.
+      - alert: CertExpiringSoon
+        expr: |
+          min(certmanager_certificate_expiration_timestamp_seconds{name=~"aziz-.*"}) - time() < 1209600
+          or absent(certmanager_certificate_expiration_timestamp_seconds{name=~"aziz-.*"})
+        labels: { severity: ticket, component: certificate }
+        annotations:
+          summary: 'CertExpiringSoon : cellule {{ $externalLabels.cell }}, aziz-ingress-tls, secondes avant échéance {{ $value }} (1 si la mesure manque).'
+          runbook: docs/ops/incidents/certificate.md
+      - alert: MigrateFailed
+        expr: kube_job_status_failed{namespace=~"aziz-.*",job_name=~"aziz-api-migrate-.*"} > 0
+        labels: { severity: page, component: api-migrate }
+        annotations:
+          summary: 'MigrateFailed : cellule {{ $externalLabels.cell }}, tâche {{ $labels.job_name }} en échec ({{ $value }}).'
+          runbook: docs/ops/incidents/deploy-failed.md
+      - alert: RealmApplyFailed
+        expr: kube_job_status_failed{namespace=~"aziz-.*",job_name=~"aziz-keycloak-realm.*"} > 0
+        labels: { severity: page, component: keycloak-realm }
+        annotations:
+          summary: 'RealmApplyFailed : cellule {{ $externalLabels.cell }}, tâche {{ $labels.job_name }} en échec ({{ $value }}).'
+          runbook: docs/ops/incidents/deploy-failed.md
+      - alert: ReleaseSkew
+        expr: |
+          count by (namespace, container) (count by (namespace, container, image_id) (kube_pod_container_info{namespace=~"aziz-.*"})) > 1
+        for: 30m
+        labels: { severity: ticket, component: release }
+        annotations:
+          summary: 'ReleaseSkew : cellule {{ $externalLabels.cell }}, {{ $labels.namespace }}/{{ $labels.container }} sur {{ $value }} versions d''image.'
+          runbook: docs/ops/incidents/deploy-failed.md

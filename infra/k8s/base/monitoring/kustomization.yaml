@@ -1,4 +1,33 @@
-# Composant `monitoring` : rempli par sa tâche (chapitre C).
+# Composant `monitoring` (espace aziz-monitoring, zone ops) : rendu par la surcouche cells/<cellId>/cluster, qui pose
+# aziz.io/cell et recopie CELL_ID, SMTP_FROM, ALERT_EMAIL, MAX_ACCOUNTS de cell.env dans les fichiers de configuration.
+# P5-T044 : Prometheus, Alertmanager, règles d'alerte ; P5-T045 ajoute Loki, Alloy, Grafana et les exportateurs.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: []
+namespace: aziz-monitoring
+resources:
+  # Base commune (B.4.1 conventions 1 et 2) : l'espace `aziz-cell` y est renommé aziz-monitoring.
+  - ../common
+  - networkpolicy.yaml
+  - prometheus/rbac.yaml
+  - prometheus/configmap.yaml
+  - prometheus/service.yaml
+  - prometheus/statefulset.yaml
+  - alertmanager/configmap.yaml
+  - alertmanager/service.yaml
+  - alertmanager/statefulset.yaml
+patches:
+  - path: namespace.yaml
+    target: { kind: Namespace }
+configMapGenerator:
+  - name: aziz-prometheus-rules
+    files:
+      - prometheus/rules/availability.yaml
+      - prometheus/rules/data.yaml
+      - prometheus/rules/backup.yaml
+      - prometheus/rules/security.yaml
+      - prometheus/rules/nodes.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: aziz
+      aziz.io/zone: ops
+    includeTemplates: true
