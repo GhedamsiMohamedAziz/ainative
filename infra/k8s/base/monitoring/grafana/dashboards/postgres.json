@@ -1,0 +1,215 @@
+{
+  "uid": "aziz-postgres",
+  "title": "PostgreSQL",
+  "tags": [
+    "aziz"
+  ],
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Primaire et retard des répliques",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "count(cnpg_pg_replication_in_recovery{namespace=~\"aziz-.*\"} == 0)",
+          "legendFormat": "primaires"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "max by (pod) (cnpg_pg_replication_lag{namespace=~\"aziz-.*\"})",
+          "legendFormat": "retard {{pod}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Connexions sur max_connections",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "sum(cnpg_backends_total{namespace=~\"aziz-.*\"}) / max(cnpg_pg_settings_setting{namespace=~\"aziz-.*\",name=\"max_connections\"})",
+          "legendFormat": "part"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Clients en attente de PgBouncer",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "sum(cnpg_pgbouncer_pools_cl_waiting{namespace=~\"aziz-.*\"})",
+          "legendFormat": "en attente"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Âge du dernier journal archivé",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "max(cnpg_pg_stat_archiver_seconds_since_last_archival{namespace=~\"aziz-.*\"})",
+          "legendFormat": "âge"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Dernière sauvegarde de base",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "time() - max(cnpg_collector_last_available_backup_timestamp{namespace=~\"aziz-.*\"})",
+          "legendFormat": "âge"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Partitions d'audit futures",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "min(aziz_audit_future_partitions)",
+          "legendFormat": "partitions"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    }
+  ]
+}

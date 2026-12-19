@@ -22,7 +22,8 @@ const NAME = 'app.kubernetes.io/name';
 const RELEASE_IMAGE = /\/(api|portal|collabora|egress|ops)@sha256:/;
 /** A 5.11 : briques tierces qui ne savent pas lire un secret dans un fichier (`secretKeyRef` admis). */
 // Keycloak lit sa base et son compte d'amorçage dans des variables (KC_DB_*, KC_BOOTSTRAP_ADMIN_*), jamais dans un fichier.
-const SECRET_KEY_REF_EXCEPTIONS: string[] = ['aziz-keycloak'];
+// Loki (P5-T045) lit ses clés S3 dans sa configuration, développée depuis des variables (-config.expand-env).
+const SECRET_KEY_REF_EXCEPTIONS: string[] = ['aziz-keycloak', 'aziz-loki'];
 /** Charges livrées : absentes du rendu de `e1`, le test échoue. */
 const REQUIRED = ['aziz-api-web', 'aziz-api-worker', 'aziz-api-parser', 'aziz-api-migrate', 'aziz-portal', 'aziz-keycloak',
   'aziz-keycloak-realm'];

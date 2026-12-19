@@ -1,0 +1,112 @@
+{
+  "uid": "aziz-backup",
+  "title": "Sauvegardes",
+  "tags": [
+    "aziz"
+  ],
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Dernière exécution réussie de aziz-backup-export",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "time() - max(kube_cronjob_status_last_successful_time{namespace=~\"aziz-.*\",cronjob=\"aziz-backup-export\"})",
+          "legendFormat": "âge"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Échecs des tâches de sauvegarde",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "sum by (namespace) (kube_job_status_failed{namespace=~\"aziz-.*\",job_name=~\"aziz-backup-export.*\"})",
+          "legendFormat": "{{namespace}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Lignes de secrets par key_id",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aziz-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "aziz-prometheus"
+          },
+          "expr": "sum by (key_id) (aziz_secrets_by_key)",
+          "legendFormat": "{{key_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    }
+  ]
+}
