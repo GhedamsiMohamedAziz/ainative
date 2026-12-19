@@ -1,0 +1,39 @@
+# Écart non annoté : racine inscriptible.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aziz-tika
+  labels:
+    app.kubernetes.io/name: aziz-tika
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-tika
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-tika
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: main
+          image: registry.invalid/fake@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          ports:
+            - name: http
+              containerPort: 9998
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: { sizeLimit: 1Gi } }]

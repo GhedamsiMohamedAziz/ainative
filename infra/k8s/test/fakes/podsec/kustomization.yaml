@@ -1,0 +1,14 @@
+# Faux composant de pod-security.test.ts (P5-T031) : aziz-api-web conforme au gabarit de A 5.3 ; aziz-tika
+# s'écarte (racine inscriptible) sans annotation aziz.io/pod-security-exception. Jamais inclus dans une cellule.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aziz-e1
+resources:
+  - deployment-web.yaml
+  - deployment-tika.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: aziz
+      aziz.io/cell: e1
+      aziz.io/zone: app
+    includeTemplates: true
