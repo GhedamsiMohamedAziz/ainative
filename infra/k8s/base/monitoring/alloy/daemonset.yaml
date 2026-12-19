@@ -1,0 +1,71 @@
+# aziz-alloy (A 5.4, PSE-03) : un pod par nœud, serveurs compris ; lit /var/log/pods et /var/log/k3s de l'hôte en
+# lecture seule. Utilisateur non root ; groupe supplémentaire 0 pour lire les fichiers de journaux `0640 root:root`.
+# À confirmer à l'installation : le mode de /var/log/k3s/audit.log (créé 0600 par l'API ; le créer 0640 avant le
+# premier démarrage de k3s, mode conservé à la rotation) et la lecture effective des deux dossiers.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: aziz-alloy
+  labels:
+    app.kubernetes.io/name: aziz-alloy
+spec:
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 1 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-alloy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-alloy
+      annotations:
+        aziz.io/pod-security-exception: PSE-03
+    spec:
+      serviceAccountName: aziz-alloy
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 473
+        runAsGroup: 473
+        supplementalGroups: [0]
+        seccompProfile: { type: RuntimeDefault }
+      tolerations:
+        - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+        - { key: node-role.kubernetes.io/master, operator: Exists, effect: NoSchedule }
+      containers:
+        - name: alloy
+          image: docker.io/grafana/alloy@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+          args:
+            - run
+            - /etc/alloy/config.alloy
+            - --storage.path=/tmp/alloy
+            - --server.http.listen-addr=127.0.0.1:12345
+            - --disable-reporting
+          env:
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: config, mountPath: /etc/alloy, readOnly: true }
+            - { name: pods, mountPath: /var/log/pods, readOnly: true }
+            - { name: k3s, mountPath: /var/log/k3s, readOnly: true }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }
+        - name: config
+          configMap: { name: aziz-alloy-config }
+        - name: pods
+          hostPath: { path: /var/log/pods, type: Directory }
+        # Vide sur les nœuds agents (aucun journal d'audit) : dossier créé vide s'il manque.
+        - name: k3s
+          hostPath: { path: /var/log/k3s, type: DirectoryOrCreate }

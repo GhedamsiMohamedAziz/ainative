@@ -1,0 +1,15 @@
+# A 5.5 : 3000, pour l'exploitant par `kubectl port-forward` ; jamais par l'entrée (`grafana: non exposé`).
+apiVersion: v1
+kind: Service
+metadata:
+  name: aziz-grafana
+  labels:
+    app.kubernetes.io/name: aziz-grafana
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aziz-grafana
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

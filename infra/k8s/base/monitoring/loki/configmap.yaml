@@ -1,0 +1,113 @@
+# aziz-loki (A 5.4, A 5.14, D 8.2) : processus unique, données dans le seau aziz-<cellId>-logs (F23), 30 jours ;
+# règles de journaux de B.8.3 (D 8.3) envoyées à aziz-alertmanager (F33). La surcouche recopie CELL_ID de cell.env
+# entre les « \ » de fin de ligne (adresse du stockage objet, seau, étiquette externe `cell`) ; clés S3 par variables
+# (-config.expand-env, exception A 5.11 de secrets.test.ts : Loki ne lit pas ses clés S3 dans un fichier).
+# piggy: ConfigMap sans suffixe d'empreinte, un changement exige `kubectl rollout restart` ; voie de montée : générateur.
+# piggy: OBJECTSTORE_ENDPOINT supposé égal à http://aziz-objectstore:3900 (Garage de la cellule) ; voie de montée :
+# recopier OBJECTSTORE_ENDPOINT au rendu quand une offre S3 externe remplace base/objectstore.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aziz-loki-config
+data:
+  loki.yaml: |
+    auth_enabled: false
+    server:
+      http_listen_port: 3100
+      grpc_listen_port: 9095
+      # warn : aucune requête (donc aucun motif de LogSecretLeak) n'est écrite dans les journaux de Loki.
+      log_level: warn
+    common:
+      path_prefix: /loki
+      replication_factor: 1
+      ring:
+        kvstore:
+          store: inmemory
+      storage:
+        s3:
+          endpoint: "aziz-objectstore.aziz-\
+              cell\
+              .svc:3900"
+          bucketnames: "aziz-\
+              cell\
+              -logs"
+          region: garage
+          access_key_id: ${S3_ACCESS_KEY}
+          secret_access_key: ${S3_SECRET_KEY}
+          s3forcepathstyle: true
+          insecure: true
+    schema_config:
+      configs:
+        - from: "2026-01-01"
+          store: tsdb
+          object_store: s3
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+    limits_config:
+      retention_period: 720h
+      # B.8.1 : 8 Ko par ligne (le collecteur tronque déjà ; Loki tronque ce qui le dépasserait encore).
+      max_line_size: 8KB
+      max_line_size_truncate: true
+      allow_structured_metadata: false
+    compactor:
+      working_directory: /loki/compactor
+      retention_enabled: true
+      delete_request_store: s3
+    ruler:
+      storage:
+        type: local
+        local:
+          directory: /etc/loki/rules
+      rule_path: /loki/ruler
+      alertmanager_url: http://aziz-alertmanager:9093
+      enable_alertmanager_v2: true
+      external_labels:
+        cell: "\
+              cell\
+              "
+    analytics:
+      reporting_enabled: false
+  # Règles de journaux (B.8.3, D 8.3), locataire unique `fake` (auth_enabled: false). Étiquettes et annotations de
+  # la forme de prometheus/rules ; les champs objectRef_*, verb, user_username viennent de `| json` sur les
+  # événements d'audit (B.8.5), noms à confirmer à l'installation contre la version de Loki.
+  log-rules.yaml: |
+    groups:
+      - name: aziz-logs
+        rules:
+          - alert: LogSecretLeak
+            expr: |
+              sum(count_over_time({namespace=~"aziz-.*"} |~ "azr_[A-Za-z0-9_-]{43}|Bearer [A-Za-z0-9._-]{20,}|access_token=" [5m])) > 0
+            labels: { severity: page, component: logs }
+            annotations:
+              summary: 'LogSecretLeak : cellule {{ $externalLabels.cell }}, {{ $value }} ligne(s) de journal contiennent un secret en 5 minutes.'
+              runbook: docs/ops/incidents/secret-in-logs.md
+          - alert: K8sExecIntoDataPod
+            expr: |
+              sum(count_over_time({workload="k8s-audit"} | json | objectRef_subresource=~"exec|attach|portforward" and objectRef_name=~"aziz-(postgres|objectstore|opencloud).*" [5m])) > 0
+            labels: { severity: ticket, component: k8s-audit }
+            annotations:
+              summary: 'K8sExecIntoDataPod : cellule {{ $externalLabels.cell }}, {{ $value }} exec, attach ou port-forward vers un pod de données en 5 minutes.'
+              runbook: docs/ops/incidents/operator-access.md
+          - alert: K8sSecretReadByHuman
+            expr: |
+              sum(count_over_time({workload="k8s-audit"} | json | objectRef_resource="secrets" and verb=~"get|list|watch" and user_username!~"system:.*" [5m])) > 0
+            labels: { severity: ticket, component: k8s-audit }
+            annotations:
+              summary: 'K8sSecretReadByHuman : cellule {{ $externalLabels.cell }}, {{ $value }} lecture(s) de Secret par une identité humaine en 5 minutes.'
+              runbook: docs/ops/incidents/operator-access.md
+          - alert: EgressDeniedSpike
+            expr: |
+              sum by (srcIp) (count_over_time({workload="aziz-egress"} | json | verdict=~"deny_.*" [5m])) > 20
+            labels: { severity: page, component: egress }
+            annotations:
+              summary: 'EgressDeniedSpike : cellule {{ $externalLabels.cell }}, {{ $value }} refus du proxy de sortie depuis un même pod en 5 minutes.'
+              runbook: docs/ops/incidents/egress.md
+          - alert: ModelUnavailable
+            expr: |
+              sum(count_over_time({namespace=~"aziz-.*"} | json | errorCode="model.unavailable" [10m])) > 10
+            labels: { severity: ticket, component: ai }
+            annotations:
+              summary: 'ModelUnavailable : cellule {{ $externalLabels.cell }}, {{ $value }} erreurs model.unavailable en 10 minutes.'
+              runbook: docs/ops/incidents/egress.md

@@ -1,0 +1,16 @@
+# A 5.5 : 3100 (Alloy, Grafana par F25 ; l'exploitant et la campagne de sécurité par `kubectl port-forward
+# -n aziz-monitoring svc/aziz-loki 3100`) ; jamais par l'entrée.
+apiVersion: v1
+kind: Service
+metadata:
+  name: aziz-loki
+  labels:
+    app.kubernetes.io/name: aziz-loki
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aziz-loki
+  ports:
+    - name: http
+      port: 3100
+      targetPort: http

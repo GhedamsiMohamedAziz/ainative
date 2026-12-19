@@ -1,0 +1,28 @@
+# Découverte des pods du nœud par l'API (PSE-03) : lecture des pods seulement, jamais des Secret ni des journaux.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aziz-alloy
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: aziz-alloy
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: aziz-alloy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: aziz-alloy
+subjects:
+  - kind: ServiceAccount
+    name: aziz-alloy
+    namespace: aziz-monitoring
