@@ -1,0 +1,10 @@
+{
+  "extension_name": { "message": "Aziz — مهام المتصفح" },
+  "extension_description": { "message": "يعيد تنفيذ الإدخالات التي يطلبها وكلاء مؤسستك في Aziz، بموافقتك." },
+  "extension_manual_login": { "message": "سجّل الدخول إلى الموقع بنفسك، ثم انقر «متابعة»." },
+  "extension_manual_otp": { "message": "أدخل بنفسك الرمز الذي وصلك، ثم انقر «متابعة»." },
+  "extension_manual_captcha": { "message": "أجب بنفسك عن تحقق الموقع، ثم انقر «متابعة»." },
+  "extension_manual_attachment": { "message": "أرفق بنفسك الملف المطلوب، ثم انقر «متابعة»." },
+  "extension_manual_payment": { "message": "أدخل بنفسك معلومات الدفع، ثم انقر «متابعة»." },
+  "extension_manual_other": { "message": "نفّذ بنفسك الإجراء المشار إليه في الصفحة، ثم انقر «متابعة»." }
+}
