@@ -1,0 +1,57 @@
+# `aziz-keycloak-realm` (A 5.4, B.3.2, B.7) : image `ops`, commande `apply-realm` (infra/keycloak/apply-realm.ts de P1,
+# rejouable) ; recréée par deploy.ts après les déploiements, à chaque version. Aucune sonde : le code de sortie fait foi.
+# piggy: noms de variables proposés (P1 prime) tant que apply-realm.ts n'est pas dans main (P1-T009) : adresse interne,
+# ID_HOST, CELL_HOST, SMTP_FROM de aziz-cell ; secrets en fichiers sous /var/run/secrets/aziz/ ; voie de montée :
+# renommer d'après apply-realm.ts (seul ce manifeste change).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: aziz-keycloak-realm
+  labels:
+    app.kubernetes.io/name: aziz-keycloak-realm
+spec:
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-keycloak-realm
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: ops
+          image: REGISTRY/ops@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          args: ["apply-realm"]
+          env:
+            - { name: AZIZ_KEYCLOAK_INTERNAL_URL, value: "http://aziz-keycloak:8080" }
+            - name: ID_HOST
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: ID_HOST } }
+            - name: CELL_HOST
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: CELL_HOST } }
+            - name: SMTP_FROM
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: SMTP_FROM } }
+            - { name: AZIZ_KEYCLOAK_ADMIN_DIR, value: /var/run/secrets/aziz/aziz-keycloak-admin }
+            - { name: AZIZ_KEYCLOAK_CLIENTS_DIR, value: /var/run/secrets/aziz/aziz-keycloak-clients }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: keycloak-admin, mountPath: /var/run/secrets/aziz/aziz-keycloak-admin, readOnly: true }
+            - { name: keycloak-clients, mountPath: /var/run/secrets/aziz/aziz-keycloak-clients, readOnly: true }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 256Mi } }
+        - { name: keycloak-admin, secret: { secretName: aziz-keycloak-admin, defaultMode: 288 } }
+        - { name: keycloak-clients, secret: { secretName: aziz-keycloak-clients, defaultMode: 288 } }

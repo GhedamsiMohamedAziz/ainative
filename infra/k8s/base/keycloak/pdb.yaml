@@ -1,0 +1,10 @@
+# Budget d'interruption de `aziz-keycloak` (A 5.4).
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aziz-keycloak
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-keycloak

@@ -21,9 +21,11 @@ const NAME = 'app.kubernetes.io/name';
 /** Les cinq images de `Release` (B.1.4), citées `REGISTRY/<nom>@sha256:…`. */
 const RELEASE_IMAGE = /\/(api|portal|collabora|egress|ops)@sha256:/;
 /** A 5.11 : briques tierces qui ne savent pas lire un secret dans un fichier (`secretKeyRef` admis). */
-const SECRET_KEY_REF_EXCEPTIONS: string[] = [];
+// Keycloak lit sa base et son compte d'amorçage dans des variables (KC_DB_*, KC_BOOTSTRAP_ADMIN_*), jamais dans un fichier.
+const SECRET_KEY_REF_EXCEPTIONS: string[] = ['aziz-keycloak'];
 /** Charges livrées : absentes du rendu de `e1`, le test échoue. */
-const REQUIRED = ['aziz-api-web', 'aziz-api-worker', 'aziz-api-parser', 'aziz-api-migrate'];
+const REQUIRED = ['aziz-api-web', 'aziz-api-worker', 'aziz-api-parser', 'aziz-api-migrate', 'aziz-portal', 'aziz-keycloak',
+  'aziz-keycloak-realm'];
 /** B.3.2, colonne « Absents » (et « fichier X seul ») : motifs interdits dans ce que reçoit chaque charge. */
 const ABSENT: Record<string, RegExp[]> = {
   'aziz-api-web': [/^secret:aziz-postgres-owner$/, /^var:AZIZ_TIKA_URL$/, /^var:AZIZ_SMTP_URL$/, /^file:aziz-keycloak-clients\/(?!api$)/],

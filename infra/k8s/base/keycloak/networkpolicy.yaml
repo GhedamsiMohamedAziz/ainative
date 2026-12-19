@@ -1,0 +1,80 @@
+# Politiques de `aziz-keycloak` et de `aziz-keycloak-realm` (B.4.2 ; F03, F06, F08, F12, F13, F24). Port 9000 (santé et
+# métriques) ouvert à Prometheus seul ; base jointe directement (pods de l'opérateur, repli de B.3.1).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-keycloak
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-keycloak
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              aziz.io/zone: edge
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-ingress-controller
+      ports:
+        - port: http
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [aziz-api-web, aziz-api-worker, aziz-portal, aziz-keycloak-realm]
+      ports:
+        - port: http
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-keycloak
+      ports:
+        - port: jgroups
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              aziz.io/zone: ops
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-prometheus
+      ports:
+        - port: management
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: aziz-postgres
+      ports:
+        - port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-egress-smtp
+      ports:
+        - port: 2525
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-keycloak
+      ports:
+        - port: jgroups
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aziz-keycloak-realm
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-keycloak-realm
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aziz-keycloak
+      ports:
+        - port: http
