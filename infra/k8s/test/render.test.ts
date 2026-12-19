@@ -65,3 +65,24 @@ test('politiques communes', () => {
   }
   assert.ok(seen >= 2, 'aucun espace aziz-* rendu');
 });
+
+// P5-T034 (B.5.3) : la tâche d'installation des seaux nomme les quatre seaux de la cellule et ne monte que le jeton
+// d'administration et les quatre paires de clés, en fichiers.
+type Volume = { secret?: { secretName?: string }; projected?: unknown };
+type JobSpec = { template: { spec: { volumes?: Volume[]; containers: { args?: string[]; env?: { valueFrom?: { secretKeyRef?: unknown } }[]; envFrom?: { secretRef?: unknown }[] }[] } } };
+test('objets: seaux', () => {
+  const r = renderAll().find((x) => x.cell === 'e1' && x.overlay === 'app');
+  assert.ok(r, 'e1/app absent');
+  const job = r.objects.find((o) => o.kind === 'Job' && o.metadata.name === 'aziz-objectstore-buckets');
+  assert.ok(job, `${r.dir} : tâche aziz-objectstore-buckets absente`);
+  const pod = (job.spec as JobSpec).template.spec;
+  const args = pod.containers.flatMap((c) => c.args ?? []);
+  for (const w of ['files', 'pg', 'anchors', 'logs']) assert.ok(args.includes(`aziz-e1-${w}`), `seau aziz-e1-${w} absent : ${args.join(' ')}`);
+  const secrets = (pod.volumes ?? []).flatMap((v) => (v.secret ? [v.secret.secretName] : []));
+  assert.deepEqual(secrets.sort(), ['aziz-objectstore-admin', 'aziz-objectstore-anchors', 'aziz-objectstore-files', 'aziz-objectstore-logs', 'aziz-objectstore-pg']);
+  assert.ok(!(pod.volumes ?? []).some((v) => v.projected), 'volume projeté');
+  for (const c of pod.containers) {
+    assert.ok(!(c.envFrom ?? []).some((e) => e.secretRef), 'envFrom secretRef');
+    assert.ok(!(c.env ?? []).some((e) => e.valueFrom?.secretKeyRef), 'secretKeyRef');
+  }
+});

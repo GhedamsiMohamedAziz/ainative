@@ -1,0 +1,10 @@
+# A 5.4 : un pod à la fois ; les deux autres copies servent pendant l'interruption.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aziz-objectstore
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-objectstore

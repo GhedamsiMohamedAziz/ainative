@@ -1,0 +1,87 @@
+# A 5.4, A 5.5 : Apache Tika (verrou : docker.io/apache/tika), sans volume persistant, racine en lecture seule.
+# Limite de mémoire de 2 Gi : parade aux bombes de décompression, le pod tué redémarre sans état.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aziz-tika
+  labels:
+    app.kubernetes.io/name: aziz-tika
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-tika
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-tika
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: aziz-tika
+      containers:
+        - name: tika
+          image: docker.io/apache/tika@sha256:12c38d08541b5cfc5b2da7c1da8f561444fefed96a34ced42d3241c98f073864
+          ports:
+            - { name: http, containerPort: 9998 }
+          env:
+            # Fichiers temporaires de la JVM sous /tmp (seul chemin inscriptible).
+            - { name: JAVA_TOOL_OPTIONS, value: "-Djava.io.tmpdir=/tmp -XX:MaxRAMPercentage=75" }
+          lifecycle:
+            preStop:
+              exec: { command: ["sleep", "5"] }
+          startupProbe:
+            httpGet: { path: /tika, port: http }
+            periodSeconds: 3
+            timeoutSeconds: 3
+            failureThreshold: 20
+          livenessProbe:
+            httpGet: { path: /tika, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /tika, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            limits: { cpu: "2", memory: 2Gi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 1Gi } }
+---
+# A 5.4 : budget d'interruption.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aziz-tika
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-tika

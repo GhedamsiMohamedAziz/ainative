@@ -1,0 +1,13 @@
+# A 5.5 : 9998, aziz-api-parser seul.
+apiVersion: v1
+kind: Service
+metadata:
+  name: aziz-tika
+  labels:
+    app.kubernetes.io/name: aziz-tika
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aziz-tika
+  ports:
+    - { name: http, port: 9998, targetPort: http }

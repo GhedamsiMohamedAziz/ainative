@@ -1,0 +1,99 @@
+# A 5.4, A 5.8 : Collabora (image de P2, citée par empreinte nulle, remplacée par deploy.ts). Nombre de pods fixe ;
+# mise à jour un pod à la fois, sans pod de plus, hors heures ouvrées. Écart au gabarit : PSE-02 (racine inscriptible).
+# Essai S1 absent : réglages marqués « à confirmer par l'essai S1 », aucune capacité ajoutée (C P5-T037) ;
+# l'éditeur tourne sans ses cloisons internes (security.capabilities=false) jusqu'au relevé de S1.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aziz-collabora
+  labels:
+    app.kubernetes.io/name: aziz-collabora
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 0, maxUnavailable: 1 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-collabora
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aziz-collabora
+      annotations:
+        aziz.io/pod-security-exception: PSE-02
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        # Compte `cool` de l'image de l'éditeur : à confirmer par l'image de P2 (infra/images/collabora).
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: aziz-collabora
+      containers:
+        - name: collabora
+          image: REGISTRY/collabora@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          ports:
+            - { name: http, containerPort: 9980 }
+          env:
+            - name: CELL_HOST
+              valueFrom: { configMapKeyRef: { name: aziz-cell, key: CELL_HOST } }
+            # Un seul hôte WOPI admis : https://{cellHost} (A 5.8, s13). # à confirmer par l'essai S1
+            - name: aliasgroup1
+              value: "https://$(CELL_HOST):443"
+            - name: DONT_GEN_SSL_CERT
+              value: "1"
+            # TLS terminé par l'entrée ; cadres limités à {cellHost} ; console d'administration et macros
+            # désactivées ; conversion sans authentification fermée ; aucune recherche de mise à jour.
+            # à confirmer par l'essai S1 (noms des paramètres de coolwsd.xml)
+            - name: extra_params
+              value: >-
+                --o:ssl.enable=false
+                --o:ssl.termination=true
+                --o:net.frame_ancestors=https://$(CELL_HOST)
+                --o:admin_console.enable=false
+                --o:security.enable_macros_execution=false
+                --o:net.post_allow[@allow]=false
+                --o:fetch_update_check=0
+                --o:security.capabilities=false
+                --o:mount_jail_tree=false
+                --o:logging.level=warning
+          startupProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 2
+          securityContext:
+            allowPrivilegeEscalation: false
+            # PSE-02 : l'éditeur écrit ses gabarits de document hors de /tmp.
+            readOnlyRootFilesystem: false
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: "1", memory: 2Gi }
+            limits: { cpu: "4", memory: 6Gi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 256Mi } }

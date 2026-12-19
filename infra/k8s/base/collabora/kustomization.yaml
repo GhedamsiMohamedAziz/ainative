@@ -1,4 +1,10 @@
-# Composant `collabora` : rempli par sa tâche (chapitre C).
+# Composant `collabora` (P5-T037 ; A 5.4, A 5.6, A 5.8) : rendu dans l'espace aziz-<cellId>-office (surcouche
+# office, profil baseline). L'espace lui-même vient de base/common, renommé et ramené à baseline par la surcouche.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: []
+resources:
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - pdb.yaml
+  - networkpolicy.yaml

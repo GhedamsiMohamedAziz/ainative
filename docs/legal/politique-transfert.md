@@ -34,6 +34,13 @@ Sanctions citées par le prompt P5 en cas de transfert sans autorisation : art. 
 
 Le proxy de sortie est partagé par la cellule : ouvrir un domaine ne change rien pour une organisation restée en `local-only`.
 
+## Transferts autorisés
+
+Registre des domaines de modèle ouverts par `docs/ops/ai-transfer.md`, une ligne par organisation et par domaine. L'organisation n'y figure que par son `tenantId` ; la `transferAuthorizationRef` est celle de l'audit `ai_policy.changed`. Une ligne n'est jamais effacée : le retrait inscrit sa date.
+
+| date | `tenantId` | domaine | `transferAuthorizationRef` | date de retrait |
+|---|---|---|---|---|
+
 ## Points à confirmer par un juriste
 
 Faits non vérifiés au 17 décembre 2026, à ne jamais présenter comme acquis :
