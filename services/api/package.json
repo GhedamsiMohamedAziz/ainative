@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.json --outDir dist --noEmit false",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "node --import tsx --test --test-concurrency=1 \"src/**/*.test.ts\" \"test/**/*.test.ts\" \"../../tests/fixtures/files/*.test.ts\""
+    "test": "node --import tsx --test --test-concurrency=1 \"src/**/*.test.ts\" \"test/**/*.test.ts\" \"../../tests/fixtures/files/*.test.ts\" \"../../tests/fixtures/supplier-portal/*.test.ts\""
   },
   "dependencies": {
     "@aziz/shared": "workspace:*",

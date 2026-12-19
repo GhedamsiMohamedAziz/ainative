@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "origins": ["http://portail.localhost:4610"],
+  "params": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["numero", "date", "montant_ttc"],
+    "properties": {
+      "numero": { "type": "string", "title": "Numéro de facture", "maxLength": 40 },
+      "date": { "type": "string", "title": "Date de facture", "format": "date" },
+      "montant_ttc": { "type": "string", "title": "Montant TTC", "pattern": "^[0-9]{1,12}\\.[0-9]{3}$" }
+    }
+  },
+  "steps": [
+    { "id": "s1", "action": "navigate", "url": "http://portail.localhost:4610/factures/nouvelle" },
+    { "id": "s2", "action": "fill", "param": "numero", "target": [{ "by": "name", "value": "numero" }, { "by": "label", "value": "Numéro de facture" }] },
+    { "id": "s3", "action": "fill", "param": "date", "target": [{ "by": "name", "value": "date_facture" }] },
+    { "id": "s4", "action": "fill", "param": "montant_ttc", "target": [{ "by": "name", "value": "montant_ttc" }] },
+    { "id": "s5", "action": "click", "submits": true, "target": [{ "by": "role_text", "value": "button|Valider" }] },
+    { "id": "s6", "action": "assert", "target": [{ "by": "css", "value": "#confirmation" }] },
+    { "id": "s7", "action": "extract", "output": "reference", "target": [{ "by": "css", "value": "#confirmation .reference" }] }
+  ]
+}
