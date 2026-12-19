@@ -39,7 +39,7 @@ test('s17: clé absente des pods non autorisés', { todo: 'en attente de P5-T035
   assert.deepEqual(found, ['Deployment/aziz-api-web', 'Deployment/aziz-api-worker']);
 });
 
-test('s17: clé absente des sauvegardes', { todo: 'en attente de P5-T035 et P5-T043' }, () => {
+test('s17: clé absente des sauvegardes', () => {
   const backup = render('base/backup');
   assert.equal(backup.status, 0, backup.stderr);
   const jobs = backup.objects.filter((o) => o.kind === 'CronJob' || o.kind === 'Job');
