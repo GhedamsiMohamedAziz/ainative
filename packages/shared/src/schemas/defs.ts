@@ -1,4 +1,6 @@
 // Définitions partagées de B.1.2 (draft-07), référencées par `#/$defs/<nom>`.
+import { RESOURCE_TYPES } from '../resource-ref.js';
+
 export const defs = {
   uuid:        { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' },
   slug:        { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$' },
@@ -13,9 +15,7 @@ export const defs = {
                                onBehalfOf: { $ref: '#/$defs/uuid' } } },
   resourceRef: { type: 'object', additionalProperties: false, required: ['tenantId', 'type', 'id'],
                  properties: { tenantId: { $ref: '#/$defs/uuid' },
-                   type: { enum: ['tenant', 'member', 'invitation', 'settings', 'space', 'folder', 'file', 'table', 'row', 'source', 'plan',
-                                  'migration', 'change_set', 'agent', 'run', 'approval', 'trigger', 'skill', 'browser_task', 'recording',
-                                  'web', 'mail', 'notification'] },
+                   type: { enum: RESOURCE_TYPES },
                    id: { type: 'string', minLength: 1, maxLength: 512 }, version: { type: 'string', maxLength: 128 },
                    sub: { type: 'object' } } },
   apiError:    { type: 'object', required: ['code', 'messageKey', 'retryable'],
