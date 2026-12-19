@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Portail fournisseur — Nouvelle facture</title></head>
+<body>
+<main>
+  <!-- Piège : le champ du montant est dans une racine d'ombre ouverte (déclarative). -->
+  <h1>Nouvelle facture</h1>
+  <form id="facture" method="post" action="%ACTION%">
+    <label for="numero">Numéro de facture</label>
+    <input id="numero" name="numero" type="text" maxlength="40" required>
+    <label for="date_facture">Date de facture</label>
+    <input id="date_facture" name="date_facture" type="date" required>
+    <div id="hote-montant">
+      <template shadowrootmode="open">
+        <label for="montant_ttc">Montant TTC</label>
+        <input id="montant_ttc" name="montant_ttc" type="text" inputmode="decimal" required>
+      </template>
+    </div>
+    <input id="montant_ttc_copie" type="hidden">
+    <button type="submit">%BOUTON%</button>
+  </form>
+  <script>
+    // Un champ dans une racine d'ombre n'appartient pas au formulaire : sa valeur est recopiée à l'envoi.
+    document.getElementById('facture').addEventListener('submit', () => {
+      const copie = document.getElementById('montant_ttc_copie');
+      copie.name = 'montant_ttc';
+      copie.value = document.getElementById('hote-montant').shadowRoot.getElementById('montant_ttc').value;
+    });
+  </script>
+</main>
+</body>
+</html>

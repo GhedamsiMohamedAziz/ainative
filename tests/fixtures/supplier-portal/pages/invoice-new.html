@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Portail fournisseur — Nouvelle facture</title></head>
+<body>
+<main>
+  <h1>Nouvelle facture</h1>
+  <form method="post" action="%ACTION%">
+    <label for="numero">Numéro de facture</label>
+    <input id="numero" name="numero" type="text" maxlength="40" required>
+    <label for="date_facture">Date de facture</label>
+    <input id="date_facture" name="date_facture" type="date" required>
+    <label for="montant_ttc">Montant TTC</label>
+    <input id="montant_ttc" name="montant_ttc" type="text" inputmode="decimal" required>
+    <button type="submit">%BOUTON%</button>
+  </form>
+</main>
+</body>
+</html>
