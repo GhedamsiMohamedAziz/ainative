@@ -9,7 +9,8 @@ const K8S_DIR = fileURLToPath(new URL('..', import.meta.url)); // chemins relati
 const CELL_ID = /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/;
 const UNREACHABLE = /unable to connect|connection refused|no such host|i\/o timeout|dial tcp/i;
 
-export type KubeObject = { apiVersion: string; kind: string; metadata: { name: string; namespace?: string } } & Record<string, unknown>;
+export type KubeObject = { apiVersion: string; kind: string; metadata: { name: string; namespace?: string } & Record<string, unknown> }
+  & Record<string, unknown>;
 
 type Run = { missing: true } | { missing: false; code: number; stdout: string; stderr: string };
 
@@ -65,6 +66,30 @@ export async function create(objects: KubeObject[]): Promise<ScriptResult<{ crea
   const created = r.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
   for (const name of created) process.stderr.write(`create ${name}\n`);
   return ok({ created });
+}
+
+// Remplacement d'objets existants (renouvellement d'un Secret) : `replace` n'ajoute pas l'annotation last-applied ;
+// celle qu'un ancien `apply` aurait laissée (double des anciennes données) est retirée, ainsi que managedFields.
+// `resourceVersion` est gardé : un objet modifié entre lecture et remplacement fait échouer l'appel. Sortie comme `apply`.
+export async function replace(objects: KubeObject[]): Promise<ScriptResult<{ replaced: string[] }>> {
+  const items = objects.map((o) => {
+    const { managedFields: _m, annotations = {}, ...metadata } = o.metadata as KubeObject['metadata'] & { annotations?: Record<string, string> };
+    const kept = Object.fromEntries(Object.entries(annotations).filter(([k]) => k !== LAST_APPLIED));
+    return { ...o, metadata: { ...metadata, ...(Object.keys(kept).length ? { annotations: kept } : {}) } };
+  });
+  const r = await kubectl(['replace', '-o', 'name', '-f', '-'], JSON.stringify({ apiVersion: 'v1', kind: 'List', items }));
+  if (r.missing || r.code !== 0) return failure(r, 'kubectl replace', 'check_failed', false);
+  const replaced = r.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+  for (const name of replaced) process.stderr.write(`replace ${name}\n`);
+  return ok({ replaced });
+}
+const LAST_APPLIED = 'kubectl.kubernetes.io/last-applied-configuration';
+
+// Appel libre (lecture d'un objet, redémarrage, exec…) : la sortie standard est rendue, la sortie d'erreur de kubectl
+// n'est jamais citée (elle peut contenir une valeur passée en entrée).
+export async function call(args: string[], what: string, input = ''): Promise<ScriptResult<string>> {
+  const r = await kubectl(args, input);
+  return !r.missing && r.code === 0 ? ok(r.stdout) : failure(r, what, 'check_failed', false);
 }
 
 export async function waitRollout(ns: string, name: string, seconds: number): Promise<ScriptResult<{ name: string }>> {

@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { kustomize, apply, assertCellContext } from './kubectl.js';
+import { kustomize, apply, assertCellContext, replace } from './kubectl.js';
 import { exitCode, type OpsErrorCode } from './script-result.js';
 
 const fakes = fileURLToPath(new URL('../test/fakes/', import.meta.url));
@@ -76,6 +76,21 @@ test('aucun secret en sortie', () => {
   assert.ok(!printed.includes(secretValue), 'valeur du secret imprimée');
   assert.ok(!printed.includes('k1.key'), 'clé du secret imprimée');
   assert.match(run.stderr, /secret\/aziz-api-master-key/);
+});
+
+test('remplacement sans double', async () => {
+  const secretValue = 'YW5jaWVubmUtdmFsZXVy';
+  const r = await replace([{ apiVersion: 'v1', kind: 'Secret',
+    metadata: { name: 'aziz-api-master-key', namespace: 'aziz-e1', resourceVersion: '42', managedFields: [{ manager: 'kubectl' }],
+      annotations: { 'kubectl.kubernetes.io/last-applied-configuration': `{"data":{"k1":"${secretValue}"}}`, 'aziz.io/x': 'y' } },
+    data: { k2: 'bm91dmVsbGU=' } }]);
+  assert.deepEqual(r, { ok: true, data: { replaced: ['secret/aziz-api-master-key'] } });
+  assert.equal(readFileSync(join(work, 'log'), 'utf8'), 'replace -o name -f -\n');
+  const sent = readFileSync(join(work, 'stdin'), 'utf8');
+  const item = (JSON.parse(sent) as { items: { metadata: Record<string, unknown> }[] }).items[0];
+  assert.ok(!sent.includes(secretValue), 'annotation last-applied recopiée');
+  assert.deepEqual(item?.metadata, { name: 'aziz-api-master-key', namespace: 'aziz-e1', resourceVersion: '42',
+    annotations: { 'aziz.io/x': 'y' } });
 });
 
 test('kubectl absent', async () => {

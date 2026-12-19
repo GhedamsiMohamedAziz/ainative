@@ -1,6 +1,6 @@
 #!/bin/sh
 # Faux kubectl (P5-T003) : journalise ses arguments dans $FAKE_KUBECTL_LOG (un appel par ligne),
-# recopie l'entrée standard de « apply » dans $FAKE_KUBECTL_STDIN, rend des sorties enregistrées.
+# recopie l'entrée standard de « apply » et « replace » dans $FAKE_KUBECTL_STDIN, rend des sorties enregistrées.
 # Réglages : FAKE_KUBECTL_NS_LABEL (étiquette aziz.io/cell de l'espace ; vide = espace sans étiquette),
 # FAKE_KUBECTL_NS_ABSENT=1 (espace inconnu), FAKE_KUBECTL_TIMEOUT=1 (attente dépassée).
 d=$(dirname "$0")/kubectl.d
@@ -16,7 +16,7 @@ case "$1" in
       echo "Error from server (NotFound): namespaces \"$3\" not found" >&2; exit 1
     fi
     printf '%s' "$FAKE_KUBECTL_NS_LABEL" ;;
-  apply)
+  apply|replace)
     input=$(cat)
     [ -n "$FAKE_KUBECTL_STDIN" ] && printf '%s' "$input" > "$FAKE_KUBECTL_STDIN"
     # Un vrai kubectl peut citer l'entrée dans ses erreurs : le faux la recopie sur sa sortie d'erreur.
