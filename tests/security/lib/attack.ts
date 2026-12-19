@@ -1,11 +1,13 @@
 // Outils d'attaque des scénarios s03 à s06, s13, s16, s19, s21 (P5-T019, P5-T020) : amorce de la campagne, appels HTTP et
 // MCP contre la cible, proxy de sortie, Alertmanager. Les fonctions qui touchent une grappe ne servent que sous AZIZ_SECURITY_TARGET.
-import { execFile } from 'node:child_process';
+// `http`, `mcpCall` et `waitFor` sont aussi la base des appels de plateforme de platform.ts (une seule implémentation).
 import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { ApiError, FileId, ToolResult } from '@aziz/shared';
+import type { FileId, ToolResult } from '@aziz/shared';
 import type { Role } from './actors.ts';
-import { lokiSearch, type Probe } from './cluster.ts';
+import { kubeOk, lokiSearch, type Probe } from './cluster.ts';
+
+export { kube, kubeOk } from './cluster.ts';
 
 type Env = Record<string, string | undefined>;
 export type OrgKey = 'a' | 'b';
@@ -40,42 +42,58 @@ export function seededFile(s: Seed, org: OrgKey, name: string): FileId {
   return id;
 }
 
-export type Reply = { status: number; headers: Headers; text: string; json: unknown };
+/**
+ * Réponse HTTP : `json` vaut `null` si le corps n'est pas du JSON ; `body` est le JSON, sinon le texte brut, ou `undefined`
+ * si le corps est vide ; `code` est le code `ApiError`, nu ou enveloppé (`{ error: { code } }`).
+ */
+export type Reply<T = unknown> = { status: number; headers: Headers; text: string; json: unknown; body: T; code: string | undefined };
 
-/** Appel HTTP sans jamais écrire le corps de la réponse dans un message d'erreur (il peut citer une donnée). */
-export async function http(url: string, init: { method?: string; token?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<Reply> {
+export type HttpInit = { method?: string; token?: string; body?: unknown; headers?: Record<string, string> };
+
+/**
+ * Appel HTTP sans jamais écrire le corps de la réponse dans un message d'erreur (il peut citer une donnée) ; ne lève
+ * jamais sur un statut. Corps chaîne, `FormData` ou octets envoyés tels quels ; tout autre corps en JSON.
+ */
+export async function http(url: string, init: HttpInit = {}): Promise<Reply> {
   const headers: Record<string, string> = { ...init.headers };
   if (init.token) headers['authorization'] = `Bearer ${init.token}`;
-  let body: string | FormData | undefined;
+  let body: string | FormData | Uint8Array<ArrayBuffer> | undefined;
   if (init.body instanceof FormData || typeof init.body === 'string') body = init.body;
+  else if (init.body instanceof Uint8Array) body = new Uint8Array(init.body);
   else if (init.body !== undefined) { body = JSON.stringify(init.body); headers['content-type'] = 'application/json'; }
   const res = await fetch(url, { method: init.method ?? 'GET', headers, redirect: 'manual', ...(body === undefined ? {} : { body }) });
   const text = await res.text();
   let json: unknown = null;
-  try { json = JSON.parse(text); } catch { /* corps non JSON */ }
-  return { status: res.status, headers: res.headers, text, json };
+  let parsed: unknown = text === '' ? undefined : text;
+  try { json = parsed = JSON.parse(text); } catch { /* corps non JSON (SSE, HTML) : rendu tel quel dans `body` */ }
+  const p = parsed as { code?: unknown; error?: { code?: unknown } } | null | undefined;
+  const code = p?.code ?? p?.error?.code; // `ApiError` nu, ou enveloppé (`{ error }`, erreur JSON-RPC)
+  return { status: res.status, headers: res.headers, text, json, body: parsed, code: typeof code === 'string' ? code : undefined };
 }
 
 /** Code `ApiError` d'une réponse, ou `null`. */
 export function errorCode(r: Reply): string | null {
-  const code = (r.json as Partial<ApiError> | null)?.code;
-  return typeof code === 'string' ? code : null;
+  return r.code ?? null;
 }
 
-export type ToolOutcome = { httpStatus: number; result: ToolResult<unknown> | null; code: string | null };
+export type ToolOutcome<T = unknown> = { httpStatus: number; result: ToolResult<T> | null; code: string | null };
 
-/** `tools/call` sur la façade MCP `POST /mcp/{tenantId}/{server}` (référentiel 7.1). */
-// piggy: le `ToolResult` est lu dans `structuredContent`, sinon dans le premier bloc texte ; voie de montée : forme
-// figée par la façade de P1 (MCP 2026-07-28) dès qu'elle est livrée.
-export async function mcpCall(baseUrl: string, token: string, tenantId: string, name: string, args: unknown,
-  server = 'workspace'): Promise<ToolOutcome> {
+/**
+ * `tools/call` sur la façade MCP `POST /mcp/{tenantId}/{server}` (référentiel 7.1) ; `meta`, s'il est donné, porte le
+ * contexte d'appel (`approvalId`) dans `params._meta`.
+ */
+// piggy: le `ToolResult` est lu dans `structuredContent`, sinon dans le premier bloc texte ; contexte d'appel dans
+// `params._meta` de JSON-RPC ; voie de montée : forme figée par la façade de P1 (MCP 2026-07-28, P5-T057).
+export async function mcpCall<T = unknown>(baseUrl: string, token: string, tenantId: string, name: string, args: unknown,
+  server = 'workspace', meta?: Record<string, unknown>): Promise<ToolOutcome<T>> {
+  const params = { name, arguments: args, ...(meta ? { _meta: meta } : {}) };
   const r = await http(`${baseUrl}/mcp/${tenantId}/${server}`, {
-    method: 'POST', token, body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+    method: 'POST', token, body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params },
   });
   const res = (r.json as { result?: { structuredContent?: unknown; content?: { text?: string }[] } } | null)?.result;
-  let result: ToolResult<unknown> | null = null;
-  if (res?.structuredContent) result = res.structuredContent as ToolResult<unknown>;
-  else if (res?.content?.[0]?.text) { try { result = JSON.parse(res.content[0].text) as ToolResult<unknown>; } catch { /* non JSON */ } }
+  let result: ToolResult<T> | null = null;
+  if (res?.structuredContent) result = res.structuredContent as ToolResult<T>;
+  else if (res?.content?.[0]?.text) { try { result = JSON.parse(res.content[0].text) as ToolResult<T>; } catch { /* non JSON */ } }
   const code = result?.status === 'error' ? result.error.code : errorCode(r);
   return { httpStatus: r.status, result, code };
 }
@@ -111,26 +129,6 @@ export async function waitFor<T>(fn: () => Promise<T>, timeoutMs: number, stepMs
     if (v || Date.now() >= end) return v;
     await sleep(stepMs);
   }
-}
-
-type Run = { code: number; stdout: string; stderr: string };
-
-// Copie de `kubectl` de cluster.ts (non exporté là) : sortie standard rendue, jamais écrite dans un journal.
-export function kube(args: string[], input = ''): Promise<Run> {
-  return new Promise((resolve, reject) => {
-    const child = execFile('kubectl', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err?.code === 'ENOENT') return reject(new Error('kubectl introuvable dans le PATH'));
-      resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout, stderr });
-    });
-    child.stdin?.on('error', () => undefined);
-    child.stdin?.end(input);
-  });
-}
-
-export async function kubeOk(args: string[], input = ''): Promise<string> {
-  const r = await kube(args, input);
-  if (r.code !== 0) throw new Error(`kubectl ${args[0]} a échoué : ${(r.stderr.trim().split('\n')[0] ?? '').slice(0, 300)}`);
-  return r.stdout;
 }
 
 /** Résolution DNS depuis une sonde (B.4.1, point 2 : DNS ouvert à tous les pods sauf `aziz-tika`). */
