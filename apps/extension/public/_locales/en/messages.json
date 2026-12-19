@@ -1,0 +1,10 @@
+{
+  "extension_name": { "message": "Aziz — browser tasks" },
+  "extension_description": { "message": "Replays, with your consent, the entries requested by your Aziz organisation's agents." },
+  "extension_manual_login": { "message": "Sign in to the site yourself, then click \"Continue\"." },
+  "extension_manual_otp": { "message": "Enter the code you received yourself, then click \"Continue\"." },
+  "extension_manual_captcha": { "message": "Complete the site's check yourself, then click \"Continue\"." },
+  "extension_manual_attachment": { "message": "Attach the requested file yourself, then click \"Continue\"." },
+  "extension_manual_payment": { "message": "Enter the payment details yourself, then click \"Continue\"." },
+  "extension_manual_other": { "message": "Do the action shown on the page yourself, then click \"Continue\"." }
+}

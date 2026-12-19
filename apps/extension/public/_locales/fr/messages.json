@@ -1,0 +1,10 @@
+{
+  "extension_name": { "message": "Aziz — tâches navigateur" },
+  "extension_description": { "message": "Rejoue, avec votre accord, les saisies demandées par les agents de votre organisation Aziz." },
+  "extension_manual_login": { "message": "Connectez-vous vous-même au site, puis cliquez sur « Continuer »." },
+  "extension_manual_otp": { "message": "Saisissez vous-même le code reçu, puis cliquez sur « Continuer »." },
+  "extension_manual_captcha": { "message": "Répondez vous-même à la vérification du site, puis cliquez sur « Continuer »." },
+  "extension_manual_attachment": { "message": "Joignez vous-même le fichier demandé, puis cliquez sur « Continuer »." },
+  "extension_manual_payment": { "message": "Saisissez vous-même les informations de paiement, puis cliquez sur « Continuer »." },
+  "extension_manual_other": { "message": "Faites vous-même l'action indiquée sur la page, puis cliquez sur « Continuer »." }
+}
