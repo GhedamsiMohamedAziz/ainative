@@ -1,0 +1,30 @@
+# Budgets d'interruption (A 5.4) : `minAvailable: 1` pour les trois déploiements de l'image `api`.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aziz-api-web
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-api-web
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aziz-api-worker
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-api-worker
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aziz-api-parser
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aziz-api-parser
